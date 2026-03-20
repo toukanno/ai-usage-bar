@@ -2,6 +2,7 @@
   "name": "ai-usage-bar",
   "version": "1.0.0",
 
+  "author": "toukanno",
   "description": "macOS menubar app that tracks Claude and Codex usage in real time",
   "main": "dist/main/index.js",
   "scripts": {
