@@ -4,6 +4,14 @@
 
   "author": "toukanno",
   "description": "macOS menubar app that tracks Claude and Codex usage in real time",
+  "homepage": "https://github.com/toukanno/ai-usage-bar",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/toukanno/ai-usage-bar.git"
+  },
+  "bugs": {
+    "url": "https://github.com/toukanno/ai-usage-bar/issues"
+  },
   "main": "dist/main/index.js",
   "scripts": {
     "start": "env -u ELECTRON_RUN_AS_NODE -u ELECTRON_RENDERER_URL -u ELECTRON_EXEC_PATH -u ELECTRON_MAJOR_VER -u ELECTRON_CLI_ARGS electron-vite preview",

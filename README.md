@@ -4,11 +4,20 @@
 
 A macOS menubar app that tracks your [Claude](https://claude.ai) and [Codex](https://chatgpt.com/codex) usage in real time. See remaining quotas at a glance without leaving your editor.
 
+**Website:** [toukanno.github.io/ai-usage-bar](https://toukanno.github.io/ai-usage-bar/)
+
 ## Download
 
-**[Download for macOS](https://github.com/toukanno/ai-usage-bar/releases/latest)**
+**[Download for macOS (Apple Silicon)](https://github.com/toukanno/ai-usage-bar/releases/latest)**
 
-> Signed and notarized. Open the DMG, drag to Applications, done.
+> DMG を開いて Applications にドラッグ。それだけ。
+
+### Initial launch
+
+macOS Gatekeeper の警告が出る場合:
+
+1. **システム設定** > **プライバシーとセキュリティ**
+2. 「"AI Usage Bar" は開発元を確認できないため…」の横にある **「このまま開く」** をクリック
 
 ## Features
 
@@ -69,12 +78,14 @@ Available values: `debug`, `info`, `warn`, `error`.
 
 ### Troubleshooting
 
-- `pnpm: command not found`
-  Run with `npx pnpm ...`, or install pnpm globally.
-- `Chrome cookie import failed`
-  Confirm Chrome is installed, the account is logged in, and macOS Keychain access for `Chrome Safe Storage` is allowed.
-- `Login required` keeps appearing
-  Open the provider in Chrome, verify the session there, then refresh again. Some SSO flows require a fresh browser login.
+| Problem | Solution |
+|---------|----------|
+| Gatekeeper blocks app | System Settings > Privacy & Security > "Open Anyway" |
+| Data doesn't appear | Click **Refresh** in the popup. If still blank, click **Login** to re-authenticate in Chrome |
+| `Chrome cookie import failed` | Confirm Chrome is installed, logged in, and Keychain access for `Chrome Safe Storage` is allowed |
+| `Login required` keeps appearing | Open the provider in Chrome, complete the login, then click Refresh |
+| App icon shows in Dock | Rebuild the app — `LSUIElement=true` hides the Dock icon in production builds |
+| `pnpm: command not found` (dev) | Use `npx pnpm ...` or install pnpm globally |
 
 ## Credits
 

@@ -1029,7 +1029,7 @@ ipcMain.handle("quit-app", () => {
 });
 
 app.whenReady().then(() => {
-  app.setName("Usage Menubar");
+  app.setName("AI Usage Bar");
   if (!isDev && app.dock && typeof app.dock.hide === "function") {
     app.dock.hide();
   }
@@ -1047,7 +1047,7 @@ app.whenReady().then(() => {
     popupWindow.focus();
   }
 
-  log("info", "Usage Menubar started", {
+  log("info", "AI Usage Bar started", {
     isDev,
     refreshIntervalMinutes: cachedSettings.refreshIntervalMinutes,
     trayMode: cachedSettings.trayMode,
