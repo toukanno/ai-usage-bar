@@ -1,0 +1,1071 @@
+const path = require("path");
+const fs = require("fs");
+const os = require("os");
+const crypto = require("crypto");
+const { execFileSync } = require("child_process");
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  Tray,
+  ipcMain,
+  nativeImage,
+  shell,
+  session,
+} = require("electron");
+const {
+  formatTrayTitle,
+  getProviderMetric,
+  getUsageTone,
+  isExpectedUsageLocation,
+  looksLikeAuthPage,
+  parseClaudeUsage,
+  parseCodexUsage,
+} = require("./parsers");
+
+const rendererUrl = process.env.ELECTRON_RENDERER_URL;
+const isDev = !app.isPackaged;
+const customUserDataDir = process.env.USAGE_MONITOR_USER_DATA_DIR;
+const LOG_LEVEL = (process.env.USAGE_MONITOR_LOG_LEVEL || "info").toLowerCase();
+const LOG_LEVEL_ORDER = { debug: 10, info: 20, warn: 30, error: 40 };
+const DEFAULT_SETTINGS = {
+  trayMode: "weekly",
+  refreshIntervalMinutes: 5,
+  launchAtLogin: true,
+};
+const HIDDEN_SCRAPE_DELAY_MS = 3500;
+const PROVIDER_REFRESH_RETRIES = 3;
+const REFRESH_RETRY_DELAY_MS = 1500;
+
+if (customUserDataDir) {
+  app.setPath("userData", customUserDataDir);
+}
+
+function getLogFilePath() {
+  try {
+    const logsDir = app.getPath("logs");
+    fs.mkdirSync(logsDir, { recursive: true });
+    return path.join(logsDir, "ai-usage-bar.log");
+  } catch {
+    return path.join(os.tmpdir(), "ai-usage-bar.log");
+  }
+}
+
+function shouldLog(level) {
+  const normalizedLevel = LOG_LEVEL_ORDER[level] ? level : "info";
+  const currentLevel = LOG_LEVEL_ORDER[LOG_LEVEL] ? LOG_LEVEL : "info";
+  return LOG_LEVEL_ORDER[normalizedLevel] >= LOG_LEVEL_ORDER[currentLevel];
+}
+
+function serializeMeta(meta) {
+  if (!meta) {
+    return "";
+  }
+  if (meta instanceof Error) {
+    return ` ${JSON.stringify({ message: meta.message, stack: meta.stack })}`;
+  }
+  try {
+    return ` ${JSON.stringify(meta)}`;
+  } catch {
+    return ` ${String(meta)}`;
+  }
+}
+
+function log(level, message, meta) {
+  if (!shouldLog(level)) {
+    return;
+  }
+
+  const line = `[${new Date().toISOString()}] [${level.toUpperCase()}] ${message}${serializeMeta(meta)}\n`;
+  try {
+    fs.appendFileSync(getLogFilePath(), line);
+  } catch {}
+
+  const consoleMethod = level === "debug" ? "log" : level;
+  if (typeof console[consoleMethod] === "function") {
+    console[consoleMethod](line.trim());
+  }
+}
+
+function getSettingsPath() {
+  return path.join(app.getPath("userData"), "settings.json");
+}
+
+function sanitizeRefreshInterval(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return DEFAULT_SETTINGS.refreshIntervalMinutes;
+  }
+  return Math.min(60, Math.max(1, Math.round(parsed)));
+}
+
+function normalizeSettings(raw) {
+  const settings = raw && typeof raw === "object" ? raw : {};
+  return {
+    trayMode: settings.trayMode === "session" ? "session" : DEFAULT_SETTINGS.trayMode,
+    refreshIntervalMinutes: sanitizeRefreshInterval(settings.refreshIntervalMinutes),
+    launchAtLogin:
+      typeof settings.launchAtLogin === "boolean" ? settings.launchAtLogin : DEFAULT_SETTINGS.launchAtLogin,
+  };
+}
+
+function loadSettings() {
+  try {
+    return normalizeSettings(JSON.parse(fs.readFileSync(getSettingsPath(), "utf8")));
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function saveSettings(settings) {
+  fs.mkdirSync(path.dirname(getSettingsPath()), { recursive: true });
+  fs.writeFileSync(getSettingsPath(), JSON.stringify(normalizeSettings(settings), null, 2));
+}
+
+let cachedSettings = loadSettings();
+
+function getSettings() {
+  return { ...cachedSettings };
+}
+
+function updateSettings(patch) {
+  cachedSettings = normalizeSettings({
+    ...cachedSettings,
+    ...patch,
+  });
+  saveSettings(cachedSettings);
+  return getSettings();
+}
+
+function getTrayMode() {
+  return cachedSettings.trayMode;
+}
+
+function setTrayMode(mode) {
+  return updateSettings({ trayMode: mode === "session" ? "session" : "weekly" }).trayMode;
+}
+
+function getRefreshIntervalMs() {
+  return cachedSettings.refreshIntervalMinutes * 60 * 1000;
+}
+
+function getTrayToneColor(tone) {
+  switch (tone) {
+    case "good":
+      return "#22c55e";
+    case "warn":
+      return "#eab308";
+    case "bad":
+      return "#ef4444";
+    default:
+      return "#94a3b8";
+  }
+}
+
+function escapeXml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function renderTrayImage(currentState) {
+  const mode = getTrayMode();
+  const title = formatTrayTitle(currentState, mode);
+  const claudeValue = getProviderMetric(currentState, "claude", mode);
+  const codexValue = getProviderMetric(currentState, "codex", mode);
+  const claudeColor = getTrayToneColor(getUsageTone(claudeValue));
+  const codexColor = getTrayToneColor(getUsageTone(codexValue));
+  const width = Math.max(132, 12 + title.length * 7);
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="22" viewBox="0 0 ${width} 22">
+      <rect width="${width}" height="22" fill="transparent" />
+      <text x="0" y="15"
+        font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif"
+        font-size="13"
+        font-weight="600"
+        letter-spacing="0.1">
+        <tspan fill="${claudeColor}">${escapeXml(`C:${typeof claudeValue === "number" ? `${claudeValue}%` : "--"}`)}</tspan>
+        <tspan dx="6" fill="#94a3b8">/</tspan>
+        <tspan dx="6" fill="${codexColor}">${escapeXml(`O:${typeof codexValue === "number" ? `${codexValue}%` : "--"}`)}</tspan>
+      </text>
+    </svg>
+  `;
+
+  return nativeImage.createFromDataURL(`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`);
+}
+
+function getChromeProfileDirs() {
+  const chromeRoot = path.join(os.homedir(), "Library", "Application Support", "Google", "Chrome");
+  if (!fs.existsSync(chromeRoot)) {
+    return [];
+  }
+
+  return fs
+    .readdirSync(chromeRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.name === "Default" || entry.name.startsWith("Profile "))
+    .map((entry) => path.join(chromeRoot, entry.name));
+}
+
+function getChromeCookieDbPaths(profilePath) {
+  return [
+    path.join(profilePath, "Network", "Cookies"),
+    path.join(profilePath, "Cookies"),
+  ].filter((candidate, index, list) => list.indexOf(candidate) === index);
+}
+
+function queryChromeCookies(cookieDbPath, domains) {
+  const script = `
+import base64, json, os, shutil, sqlite3, sys, tempfile
+
+cookie_path = sys.argv[1]
+domains = json.loads(sys.argv[2])
+temp_dir = tempfile.mkdtemp(prefix="ai-usage-bar-cookies-")
+temp_cookie_path = os.path.join(temp_dir, "Cookies")
+
+for suffix in ("", "-wal", "-shm"):
+    source = cookie_path + suffix
+    if os.path.exists(source):
+        shutil.copy2(source, temp_cookie_path + suffix)
+
+uri = f"file:{temp_cookie_path}?mode=ro"
+conn = sqlite3.connect(uri, uri=True)
+conn.row_factory = sqlite3.Row
+
+try:
+    where = " OR ".join(["host_key LIKE ?"] * len(domains))
+    sql = f"SELECT host_key, name, value, path, expires_utc, is_secure, is_httponly, samesite, encrypted_value FROM cookies WHERE {where}"
+    params = [f"%{domain}%" for domain in domains]
+    rows = []
+    for row in conn.execute(sql, params):
+        rows.append({
+            "host_key": row["host_key"],
+            "name": row["name"],
+            "value": row["value"],
+            "path": row["path"],
+            "expires_utc": row["expires_utc"],
+            "is_secure": row["is_secure"],
+            "is_httponly": row["is_httponly"],
+            "samesite": row["samesite"],
+            "encrypted_value_b64": base64.b64encode(row["encrypted_value"] or b"").decode(),
+        })
+    print(json.dumps(rows))
+finally:
+    conn.close()
+    shutil.rmtree(temp_dir, ignore_errors=True)
+`;
+
+  const output = execFileSync("python3", ["-c", script, cookieDbPath, JSON.stringify(domains)], {
+    encoding: "utf8",
+  }).trim();
+  return output ? JSON.parse(output) : [];
+}
+
+function getChromeSafeStorageKey() {
+  const password = execFileSync("security", ["find-generic-password", "-w", "-s", "Chrome Safe Storage"], {
+    encoding: "utf8",
+  }).trim();
+  return crypto.pbkdf2Sync(password, "saltysalt", 1003, 16, "sha1");
+}
+
+function decryptChromeCookie(row, key) {
+  if (row.value) {
+    return row.value;
+  }
+
+  const encrypted = Buffer.from(row.encrypted_value_b64 || "", "base64");
+  if (!encrypted.length) {
+    return "";
+  }
+
+  const prefix = encrypted.subarray(0, 3).toString("utf8");
+  if (prefix === "v10" || prefix === "v11") {
+    const decipher = crypto.createDecipheriv("aes-128-cbc", key, Buffer.alloc(16, 0x20));
+    const decrypted = Buffer.concat([decipher.update(encrypted.subarray(3)), decipher.final()]);
+    const domainHash = crypto.createHash("sha256").update(row.host_key).digest();
+    if (decrypted.length > 32 && decrypted.subarray(0, 32).equals(domainHash)) {
+      return decrypted.subarray(32).toString("utf8");
+    }
+    return decrypted.toString("utf8");
+  }
+
+  return encrypted.toString("utf8");
+}
+
+function chromeSameSiteToElectron(value) {
+  switch (value) {
+    case 0:
+      return "no_restriction";
+    case 1:
+      return "lax";
+    case 2:
+      return "strict";
+    default:
+      return "unspecified";
+  }
+}
+
+function chromeExpiresToUnixSeconds(value) {
+  if (!value || value <= 0) {
+    return undefined;
+  }
+  const seconds = value / 1000000 - 11644473600;
+  return seconds > 0 ? seconds : undefined;
+}
+
+function cookieMatchesDomains(domain, domains) {
+  const normalized = String(domain || "").replace(/^\./, "");
+  return domains.some((target) => normalized === target || normalized.endsWith(`.${target}`));
+}
+
+function toCookieUrl(domain, cookiePath, secure) {
+  const normalizedDomain = String(domain || "").replace(/^\./, "");
+  const normalizedPath = cookiePath && cookiePath.startsWith("/") ? cookiePath : "/";
+  return `${secure ? "https" : "http"}://${normalizedDomain}${normalizedPath}`;
+}
+
+async function clearProviderCookies(targetSession, domains) {
+  const existing = await targetSession.cookies.get({});
+  for (const cookie of existing) {
+    if (!cookieMatchesDomains(cookie.domain, domains)) {
+      continue;
+    }
+    try {
+      await targetSession.cookies.remove(toCookieUrl(cookie.domain, cookie.path, cookie.secure), cookie.name);
+    } catch (error) {
+      log("debug", "Failed to remove provider cookie", { domain: cookie.domain, name: cookie.name, error: error.message });
+    }
+  }
+}
+
+async function importChromeCookies(provider, options = {}) {
+  const targetSession = session.fromPartition(provider.partition);
+  const shouldClearTarget = options.clearTarget !== false;
+
+  try {
+    const key = getChromeSafeStorageKey();
+    const profiles = getChromeProfileDirs();
+    const matches = [];
+
+    for (const profilePath of profiles) {
+      for (const cookieDbPath of getChromeCookieDbPaths(profilePath)) {
+        if (!fs.existsSync(cookieDbPath)) {
+          continue;
+        }
+
+        try {
+          const cookies = queryChromeCookies(cookieDbPath, provider.chromeDomains)
+            .map((row) => ({
+              ...row,
+              decryptedValue: decryptChromeCookie(row, key),
+              profilePath,
+              cookieDbPath,
+            }))
+            .filter((row) => row.decryptedValue);
+          if (cookies.length) {
+            matches.push({ profilePath, cookieDbPath, cookies });
+          }
+        } catch (error) {
+          log("warn", "Failed to query Chrome cookies", {
+            providerId: provider.id,
+            profilePath,
+            cookieDbPath,
+            error: error.message,
+          });
+        }
+      }
+    }
+
+    matches.sort((left, right) => right.cookies.length - left.cookies.length);
+    const best = matches[0];
+    if (!best) {
+      log("warn", "No Chrome cookies matched provider domains", {
+        providerId: provider.id,
+        domains: provider.chromeDomains,
+      });
+      return { importedCount: 0, profilePath: null, cookieDbPath: null };
+    }
+
+    if (shouldClearTarget) {
+      await clearProviderCookies(targetSession, provider.chromeDomains);
+    }
+
+    let importedCount = 0;
+    for (const row of best.cookies) {
+      try {
+        await targetSession.cookies.set({
+          url: toCookieUrl(row.host_key, row.path, !!row.is_secure),
+          name: row.name,
+          value: row.decryptedValue,
+          domain: row.host_key,
+          path: row.path || "/",
+          secure: !!row.is_secure,
+          httpOnly: !!row.is_httponly,
+          sameSite: chromeSameSiteToElectron(row.samesite),
+          expirationDate: chromeExpiresToUnixSeconds(row.expires_utc),
+        });
+        importedCount += 1;
+      } catch (error) {
+        log("debug", "Failed to import Chrome cookie", {
+          providerId: provider.id,
+          domain: row.host_key,
+          name: row.name,
+          error: error.message,
+        });
+      }
+    }
+
+    log("info", "Imported Chrome cookies", {
+      providerId: provider.id,
+      importedCount,
+      profilePath: best.profilePath,
+      cookieDbPath: best.cookieDbPath,
+    });
+    return { importedCount, profilePath: best.profilePath, cookieDbPath: best.cookieDbPath };
+  } catch (error) {
+    log("error", "Chrome cookie import failed", {
+      providerId: provider.id,
+      error: error.message,
+    });
+    return { importedCount: 0, profilePath: null, cookieDbPath: null, error: error.message };
+  } finally {
+    await targetSession.flushStorageData();
+  }
+}
+
+function formatResetTime(isoString) {
+  if (!isoString) {
+    return null;
+  }
+
+  try {
+    const date = new Date(isoString);
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    const hours = date.getHours();
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    return `Resets: ${month}/${day} ${hours}:${minutes}`;
+  } catch {
+    return null;
+  }
+}
+
+async function collectClaudeUsageViaApi(provider) {
+  const ses = session.fromPartition(provider.partition);
+  const origin = new URL(provider.url).origin;
+
+  try {
+    const orgsResponse = await ses.fetch(`${origin}/api/organizations`);
+    if (!orgsResponse.ok) {
+      log("warn", "Claude organization request failed", {
+        status: orgsResponse.status,
+        providerId: provider.id,
+      });
+
+      if (orgsResponse.status === 401 || orgsResponse.status === 403) {
+        return { status: "needs-auth", items: [], message: `${provider.label} needs login` };
+      }
+      return null;
+    }
+
+    const orgs = await orgsResponse.json();
+    if (!Array.isArray(orgs) || orgs.length === 0) {
+      return null;
+    }
+
+    const orgId = orgs[0].uuid;
+    const usageResponse = await ses.fetch(`${origin}/api/organizations/${orgId}/usage`);
+    if (!usageResponse.ok) {
+      log("warn", "Claude usage request failed", {
+        status: usageResponse.status,
+        providerId: provider.id,
+      });
+      return usageResponse.status === 401 || usageResponse.status === 403
+        ? { status: "needs-auth", items: [], message: `${provider.label} needs login` }
+        : null;
+    }
+
+    const usage = await usageResponse.json();
+    const items = [];
+
+    if (usage.five_hour && typeof usage.five_hour.utilization === "number") {
+      items.push({
+        id: "current-session",
+        label: "Current session",
+        usedPercent: usage.five_hour.utilization,
+        remainingPercent: Math.max(0, 100 - usage.five_hour.utilization),
+        resetText: formatResetTime(usage.five_hour.resets_at),
+        detail: `${usage.five_hour.utilization}% used`,
+      });
+    }
+
+    if (usage.seven_day && typeof usage.seven_day.utilization === "number") {
+      items.push({
+        id: "weekly-all-models",
+        label: "All models",
+        usedPercent: usage.seven_day.utilization,
+        remainingPercent: Math.max(0, 100 - usage.seven_day.utilization),
+        resetText: formatResetTime(usage.seven_day.resets_at),
+        detail: `${usage.seven_day.utilization}% used`,
+      });
+    }
+
+    if (usage.seven_day_sonnet && typeof usage.seven_day_sonnet.utilization === "number") {
+      items.push({
+        id: "weekly-sonnet",
+        label: "Sonnet only",
+        usedPercent: usage.seven_day_sonnet.utilization,
+        remainingPercent: Math.max(0, 100 - usage.seven_day_sonnet.utilization),
+        resetText: formatResetTime(usage.seven_day_sonnet.resets_at),
+        detail: `${usage.seven_day_sonnet.utilization}% used`,
+      });
+    }
+
+    return items.length
+      ? { status: "ok", items, message: `${provider.label} updated` }
+      : null;
+  } catch (error) {
+    log("warn", "Claude usage collection failed", {
+      providerId: provider.id,
+      error: error.message,
+    });
+    return null;
+  }
+}
+
+const PROVIDERS = {
+  claude: {
+    id: "claude",
+    label: "Claude",
+    url: process.env.USAGE_MONITOR_CLAUDE_URL || "https://claude.ai/settings/usage",
+    partition: "persist:usage-claude",
+    chromeDomains: ["claude.ai", "www.claude.ai"],
+    parser: parseClaudeUsage,
+  },
+  codex: {
+    id: "codex",
+    label: "Codex",
+    url: process.env.USAGE_MONITOR_CODEX_URL || "https://chatgpt.com/codex/settings/usage",
+    partition: "persist:usage-codex",
+    chromeDomains: ["chatgpt.com", "chat.openai.com", "auth.openai.com", "openai.com"],
+    parser: parseCodexUsage,
+  },
+};
+
+const state = {
+  isRefreshing: false,
+  lastUpdatedAt: null,
+  settings: getSettings(),
+  providers: {
+    claude: {
+      status: "idle",
+      chromeConnected: false,
+      items: [],
+      message: "Not loaded yet",
+      lastUpdatedAt: null,
+      lastCookieImportAt: null,
+    },
+    codex: {
+      status: "idle",
+      chromeConnected: false,
+      items: [],
+      message: "Not loaded yet",
+      lastUpdatedAt: null,
+      lastCookieImportAt: null,
+    },
+  },
+};
+
+let tray = null;
+let popupWindow = null;
+let refreshTimer = null;
+let refreshTimeoutId = null;
+
+function createTrayIcon() {
+  const svg = `
+    <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2" y="10" width="3" height="6" rx="1" fill="black" />
+      <rect x="7.5" y="6" width="3" height="10" rx="1" fill="black" />
+      <rect x="13" y="3" width="3" height="13" rx="1" fill="black" />
+    </svg>
+  `;
+  const icon = nativeImage.createFromDataURL(
+    `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+  );
+  icon.setTemplateImage(true);
+  return icon;
+}
+
+function cloneState() {
+  state.settings = getSettings();
+  return JSON.parse(JSON.stringify(state));
+}
+
+function broadcastState() {
+  if (!popupWindow || popupWindow.isDestroyed()) {
+    return;
+  }
+  popupWindow.webContents.send("state-updated", cloneState());
+}
+
+function updateTrayTitle() {
+  if (!tray) {
+    return;
+  }
+
+  const title = formatTrayTitle(state, getTrayMode());
+  try {
+    const image = renderTrayImage(state);
+    tray.setImage(image);
+    tray.setTitle("");
+  } catch (error) {
+    log("warn", "Failed to render colored tray image, falling back to text", { error: error.message });
+    tray.setImage(createTrayIcon());
+    tray.setTitle(title, { fontType: "monospacedDigit" });
+  }
+  tray.setToolTip(`Claude / Codex usage (${title})`);
+}
+
+function setProviderState(providerId, nextState) {
+  state.providers[providerId] = {
+    ...state.providers[providerId],
+    ...nextState,
+  };
+  state.lastUpdatedAt = new Date().toISOString();
+  updateTrayTitle();
+  broadcastState();
+}
+
+function createPopupWindow() {
+  popupWindow = new BrowserWindow({
+    width: 440,
+    height: 760,
+    show: false,
+    frame: false,
+    resizable: false,
+    fullscreenable: false,
+    movable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    vibrancy: "menu",
+    backgroundColor: "#111827",
+    webPreferences: {
+      preload: path.join(__dirname, "../preload/index.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  popupWindow.on("blur", () => {
+    if (!isDev && popupWindow && !popupWindow.isDestroyed()) {
+      popupWindow.hide();
+    }
+  });
+
+  popupWindow.on("closed", () => {
+    popupWindow = null;
+  });
+
+  if (rendererUrl) {
+    popupWindow.loadURL(rendererUrl);
+  } else {
+    popupWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
+  }
+}
+
+function getPopupPosition() {
+  const trayBounds = tray.getBounds();
+  const windowBounds = popupWindow.getBounds();
+  const x = Math.round(trayBounds.x + trayBounds.width / 2 - windowBounds.width / 2);
+  const y = Math.round(trayBounds.y + trayBounds.height + 8);
+  return { x, y };
+}
+
+function togglePopupWindow() {
+  if (!popupWindow) {
+    return;
+  }
+
+  if (popupWindow.isVisible()) {
+    popupWindow.hide();
+    return;
+  }
+
+  const { x, y } = getPopupPosition();
+  popupWindow.setPosition(x, y, false);
+  popupWindow.show();
+  popupWindow.focus();
+  refreshAll(false);
+}
+
+function buildContextMenu() {
+  return Menu.buildFromTemplate([
+    {
+      label: "Refresh now",
+      click: () => refreshAll(true),
+    },
+    {
+      label: "Quit",
+      click: () => app.quit(),
+    },
+  ]);
+}
+
+function createTray() {
+  tray = new Tray(createTrayIcon());
+  tray.on("click", togglePopupWindow);
+  tray.on("right-click", () => tray.popUpContextMenu(buildContextMenu()));
+  updateTrayTitle();
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForPageSnapshot(hiddenWindow) {
+  const startedAt = Date.now();
+  let lastSnapshot = null;
+
+  while (Date.now() - startedAt < HIDDEN_SCRAPE_DELAY_MS) {
+    lastSnapshot = await hiddenWindow.webContents.executeJavaScript(`
+      ({
+        url: window.location.href,
+        title: document.title,
+        text: document.body ? document.body.innerText : ""
+      })
+    `);
+
+    if (lastSnapshot && lastSnapshot.text && lastSnapshot.text.trim()) {
+      return lastSnapshot;
+    }
+
+    await delay(400);
+  }
+
+  return (
+    lastSnapshot || {
+      url: hiddenWindow.webContents.getURL(),
+      title: "",
+      text: "",
+    }
+  );
+}
+
+async function collectUsage(provider) {
+  const authSession = session.fromPartition(provider.partition);
+  let hiddenWindow = null;
+
+  try {
+    hiddenWindow = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        partition: provider.partition,
+      },
+    });
+
+    try {
+      await hiddenWindow.loadURL(provider.url, {
+        userAgent:
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36",
+      });
+    } catch (error) {
+      const redirectedUrl = hiddenWindow.webContents.getURL();
+      if (
+        /ERR_ABORTED/i.test(error.message || "") ||
+        !isExpectedUsageLocation(redirectedUrl, provider.url) ||
+        looksLikeAuthPage("", redirectedUrl)
+      ) {
+        return {
+          status: "needs-auth",
+          items: [],
+          message: `${provider.label} needs login`,
+          pageUrl: redirectedUrl,
+        };
+      }
+      throw error;
+    }
+
+    const snapshot = await waitForPageSnapshot(hiddenWindow);
+    log("debug", "Collected usage page snapshot", {
+      providerId: provider.id,
+      url: snapshot.url,
+      title: snapshot.title,
+      textPreview: (snapshot.text || "").slice(0, 180),
+    });
+
+    if (looksLikeAuthPage(snapshot.text, snapshot.url)) {
+      return {
+        status: "needs-auth",
+        items: [],
+        message: `${provider.label} needs login`,
+        pageUrl: snapshot.url,
+      };
+    }
+
+    if (!isExpectedUsageLocation(snapshot.url, provider.url)) {
+      return {
+        status: "needs-auth",
+        items: [],
+        message: `${provider.label} redirected to ${snapshot.url}`,
+        pageUrl: snapshot.url,
+      };
+    }
+
+    try {
+      const items = provider.parser(snapshot.text);
+      return {
+        status: "ok",
+        items,
+        message: `${provider.label} updated`,
+        pageUrl: snapshot.url,
+      };
+    } catch (parseError) {
+      return {
+        status: "error",
+        items: [],
+        message: `${parseError.message} (url: ${snapshot.url})`,
+        pageUrl: snapshot.url,
+      };
+    }
+  } finally {
+    if (hiddenWindow && !hiddenWindow.isDestroyed()) {
+      hiddenWindow.destroy();
+    }
+    await authSession.flushStorageData();
+  }
+}
+
+function shouldRetryResult(result) {
+  if (!result) {
+    return true;
+  }
+  return result.status === "needs-auth" || result.status === "error";
+}
+
+function getProviderCollector(providerId) {
+  return providerId === "claude" ? collectClaudeUsageViaApi : collectUsage;
+}
+
+async function attemptProviderRefresh(providerId, provider) {
+  const collector = getProviderCollector(providerId);
+  let lastResult = null;
+  let lastCookieResult = null;
+
+  for (let attempt = 1; attempt <= PROVIDER_REFRESH_RETRIES; attempt += 1) {
+    log("info", "Refreshing provider", {
+      providerId,
+      attempt,
+      maxAttempts: PROVIDER_REFRESH_RETRIES,
+    });
+
+    if (attempt > 1) {
+      await clearProviderCookies(session.fromPartition(provider.partition), provider.chromeDomains);
+      await delay(REFRESH_RETRY_DELAY_MS * (attempt - 1));
+    }
+
+    lastCookieResult = await importChromeCookies(provider);
+    lastResult = await collector(provider);
+
+    if (lastResult && lastResult.status === "ok") {
+      return { result: lastResult, cookieResult: lastCookieResult, attempts: attempt };
+    }
+
+    if (!shouldRetryResult(lastResult) || attempt === PROVIDER_REFRESH_RETRIES) {
+      break;
+    }
+  }
+
+  return { result: lastResult, cookieResult: lastCookieResult, attempts: PROVIDER_REFRESH_RETRIES };
+}
+
+async function refreshProvider(providerId, isManual = false) {
+  const provider = PROVIDERS[providerId];
+  if (!provider) {
+    return;
+  }
+
+  setProviderState(providerId, {
+    status: "loading",
+    items: state.providers[providerId].items,
+    message: isManual ? "Refreshing..." : "Auto refreshing...",
+  });
+
+  try {
+    const { result, cookieResult, attempts } = await attemptProviderRefresh(providerId, provider);
+    const importedCount = cookieResult ? cookieResult.importedCount : 0;
+    const lastCookieImportAt = importedCount > 0 ? new Date().toISOString() : state.providers[providerId].lastCookieImportAt;
+
+    if (!result || (result.status !== "ok" && result.status !== "needs-auth")) {
+      setProviderState(providerId, {
+        status: importedCount > 0 ? "error" : "needs-auth",
+        chromeConnected: importedCount > 0,
+        items: [],
+        message:
+          importedCount > 0
+            ? `${provider.label} refresh failed after ${attempts} attempts. See log for details.`
+            : `Log in to ${provider.label} in Chrome, then refresh`,
+        lastUpdatedAt: new Date().toISOString(),
+        lastCookieImportAt,
+      });
+      return;
+    }
+
+    setProviderState(providerId, {
+      ...result,
+      chromeConnected: importedCount > 0,
+      message:
+        result.status === "needs-auth"
+          ? `Chrome session could not authenticate ${provider.label}. Please log in again.`
+          : result.message,
+      lastUpdatedAt: new Date().toISOString(),
+      lastCookieImportAt,
+    });
+  } catch (error) {
+    log("error", "Provider refresh crashed", {
+      providerId,
+      error: error.message,
+      stack: error.stack,
+    });
+    setProviderState(providerId, {
+      status: "error",
+      items: [],
+      message: error.message || `${provider.label} refresh failed`,
+      lastUpdatedAt: new Date().toISOString(),
+    });
+  }
+}
+
+async function refreshAll(isManual = false) {
+  if (state.isRefreshing) {
+    log("debug", "Skipped refresh because another refresh is already running");
+    return;
+  }
+
+  state.isRefreshing = true;
+  broadcastState();
+
+  try {
+    await refreshProvider("claude", isManual);
+    await refreshProvider("codex", isManual);
+  } finally {
+    state.isRefreshing = false;
+    state.lastUpdatedAt = new Date().toISOString();
+    updateTrayTitle();
+    broadcastState();
+    scheduleRefresh();
+  }
+}
+
+function scheduleRefresh() {
+  if (refreshTimeoutId) {
+    clearTimeout(refreshTimeoutId);
+  }
+
+  refreshTimer = getRefreshIntervalMs();
+  refreshTimeoutId = setTimeout(() => {
+    refreshAll(false);
+  }, refreshTimer);
+
+  log("debug", "Scheduled next refresh", {
+    refreshIntervalMinutes: cachedSettings.refreshIntervalMinutes,
+  });
+}
+
+function applyLaunchAtLoginSetting() {
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: cachedSettings.launchAtLogin,
+      openAsHidden: true,
+    });
+  } catch (error) {
+    log("warn", "Failed to configure launch at login", { error: error.message });
+  }
+}
+
+function openUrlInChrome(url) {
+  try {
+    execFileSync("open", ["-a", "Google Chrome", url], { stdio: "ignore" });
+  } catch (error) {
+    log("warn", "Falling back to default browser", { url, error: error.message });
+    shell.openExternal(url);
+  }
+}
+
+ipcMain.handle("get-state", () => cloneState());
+ipcMain.handle("refresh-all", () => refreshAll(true));
+ipcMain.handle("open-login", (_event, providerId) => {
+  const provider = PROVIDERS[providerId];
+  if (provider) {
+    openUrlInChrome(provider.url);
+  }
+});
+ipcMain.handle("open-external", (_event, providerId) => {
+  const provider = PROVIDERS[providerId];
+  if (provider) {
+    openUrlInChrome(provider.url);
+  }
+});
+ipcMain.handle("get-tray-mode", () => getTrayMode());
+ipcMain.handle("set-tray-mode", (_event, mode) => {
+  const nextMode = setTrayMode(mode);
+  state.settings = getSettings();
+  updateTrayTitle();
+  broadcastState();
+  return nextMode;
+});
+ipcMain.handle("get-refresh-interval", () => cachedSettings.refreshIntervalMinutes);
+ipcMain.handle("set-refresh-interval", (_event, minutes) => {
+  const nextMinutes = updateSettings({ refreshIntervalMinutes: sanitizeRefreshInterval(minutes) }).refreshIntervalMinutes;
+  state.settings = getSettings();
+  scheduleRefresh();
+  broadcastState();
+  return nextMinutes;
+});
+ipcMain.handle("quit-app", () => {
+  app.quit();
+});
+
+app.whenReady().then(() => {
+  app.setName("Usage Menubar");
+  if (!isDev && app.dock && typeof app.dock.hide === "function") {
+    app.dock.hide();
+  }
+  if (isDev && app.dock && typeof app.dock.show === "function") {
+    app.dock.show();
+  }
+
+  applyLaunchAtLoginSetting();
+  createPopupWindow();
+  createTray();
+
+  if (isDev) {
+    popupWindow.center();
+    popupWindow.show();
+    popupWindow.focus();
+  }
+
+  log("info", "Usage Menubar started", {
+    isDev,
+    refreshIntervalMinutes: cachedSettings.refreshIntervalMinutes,
+    trayMode: cachedSettings.trayMode,
+    launchAtLogin: cachedSettings.launchAtLogin,
+    logFilePath: getLogFilePath(),
+  });
+
+  refreshAll(false);
+});
+
+app.on("activate", () => {
+  if (!popupWindow) {
+    createPopupWindow();
+  }
+});
+
+app.on("before-quit", () => {
+  if (refreshTimeoutId) {
+    clearTimeout(refreshTimeoutId);
+  }
+});

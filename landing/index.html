@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Usage Bar — Claude & Codex の使用量を、メニューバーに。</title>
+  <meta name="description" content="macOS メニューバーで Claude と Codex の残り使用量をリアルタイム表示。エディタを離れずに、いつでもクォータを確認。">
+  <meta property="og:title" content="AI Usage Bar — Claude & Codex Usage Tracker for macOS">
+  <meta property="og:description" content="See your remaining Claude & Codex quotas at a glance, right in the macOS menu bar.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: rgba(15, 23, 42, 0.94);
+      --panel-border: rgba(148, 163, 184, 0.18);
+      --text: #e5eefc;
+      --muted: #8ea0be;
+      --accent: #67e8f9;
+      --accent-strong: #22d3ee;
+      --good: #4ade80;
+      --warn: #f59e0b;
+      --bad: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Inter", "SF Pro Display", "Helvetica Neue", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 20% 0%, rgba(34, 211, 238, 0.12), transparent 50%),
+        radial-gradient(ellipse at 80% 100%, rgba(99, 102, 241, 0.10), transparent 50%),
+        var(--bg);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { color: var(--accent-strong); }
+
+    /* Layout */
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Nav */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(20px);
+      background: rgba(11, 17, 32, 0.8);
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+    }
+
+    .nav-brand {
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-brand-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, var(--accent), var(--good));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--bg);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: 14px;
+      color: var(--muted);
+      transition: color 150ms;
+    }
+
+    .nav-links a:hover { color: var(--text); }
+
+    /* Hero */
+    .hero {
+      padding: 80px 0 60px;
+      text-align: center;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .hero-badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--good);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .hero h1 {
+      font-size: clamp(32px, 5vw, 52px);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 .gradient {
+      background: linear-gradient(135deg, var(--accent), var(--good));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      font-size: 18px;
+      color: var(--muted);
+      max-width: 520px;
+      margin: 0 auto 36px;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 28px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: transform 150ms, box-shadow 150ms;
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: translateY(0); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-strong), var(--good));
+      color: var(--bg);
+      box-shadow: 0 4px 20px rgba(34, 211, 238, 0.3);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 8px 30px rgba(34, 211, 238, 0.4);
+      color: var(--bg);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+    }
+
+    .btn-ghost:hover {
+      border-color: rgba(103, 232, 249, 0.4);
+      color: var(--text);
+    }
+
+    .hero-note {
+      margin-top: 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Screenshot */
+    .screenshot {
+      padding: 0 0 80px;
+      text-align: center;
+    }
+
+    .screenshot-frame {
+      max-width: 720px;
+      margin: 0 auto;
+      border-radius: 16px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+    }
+
+    .screenshot-frame img {
+      width: 100%;
+      display: block;
+    }
+
+    /* Menubar demo */
+    .menubar-demo {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 24px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid var(--panel-border);
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 40px;
+    }
+
+    .menubar-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 400;
+      font-family: "Inter", sans-serif;
+    }
+
+    .menubar-value {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .menubar-good { color: var(--good); }
+    .menubar-warn { color: var(--warn); }
+
+    /* Features */
+    .features {
+      padding: 80px 0;
+    }
+
+    .section-label {
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-size: 12px;
+      color: var(--accent);
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .section-title {
+      font-size: 28px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 48px;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 20px;
+    }
+
+    .feature-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 24px;
+      transition: border-color 200ms, transform 200ms;
+    }
+
+    .feature-card:hover {
+      border-color: rgba(103, 232, 249, 0.3);
+      transform: translateY(-2px);
+    }
+
+    .feature-icon {
+      font-size: 28px;
+      margin-bottom: 12px;
+    }
+
+    .feature-card h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .feature-card p {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* How it works */
+    .how-it-works {
+      padding: 80px 0;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-top: 48px;
+    }
+
+    .step {
+      text-align: center;
+      padding: 24px;
+    }
+
+    .step-number {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--good));
+      color: var(--bg);
+      font-weight: 800;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+    }
+
+    .step h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .step p {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* CTA */
+    .cta {
+      padding: 80px 0;
+      text-align: center;
+    }
+
+    .cta-box {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 20px;
+      padding: 48px;
+    }
+
+    .cta-box h2 {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .cta-box p {
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    /* Footer */
+    footer {
+      padding: 40px 0;
+      border-top: 1px solid var(--panel-border);
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    footer a { color: var(--muted); }
+    footer a:hover { color: var(--accent); }
+
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin-bottom: 12px;
+      list-style: none;
+    }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      .hero { padding: 48px 0 40px; }
+      .steps { grid-template-columns: 1fr; gap: 16px; }
+      .nav-links { gap: 16px; }
+      .cta-box { padding: 32px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Nav -->
+  <nav>
+    <div class="container nav-inner">
+      <div class="nav-brand">
+        <div class="nav-brand-icon">U</div>
+        AI Usage Bar
+      </div>
+      <ul class="nav-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#how-it-works">Setup</a></li>
+        <li><a href="https://github.com/toukanno/ai-usage-bar" target="_blank">GitHub</a></li>
+        <li><a href="https://github.com/toukanno/ai-usage-bar/releases/latest" class="btn btn-primary" style="padding:8px 18px; font-size:13px;">Download</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-badge">
+        <span class="hero-badge-dot"></span>
+        macOS Menu Bar App
+      </div>
+      <h1>
+        Claude & Codex の使用量を<br>
+        <span class="gradient">メニューバーに。</span>
+      </h1>
+      <p class="hero-sub">
+        エディタを離れずに、残りクォータをリアルタイムで確認。
+        使いすぎる前に気づく、開発者のための小さな安心。
+      </p>
+
+      <!-- Menubar preview -->
+      <div class="menubar-demo">
+        <span class="menubar-label">Menu Bar:</span>
+        <span class="menubar-value">
+          C:<span class="menubar-good">81%</span>
+          /
+          O:<span class="menubar-warn">63%</span>
+        </span>
+      </div>
+
+      <div class="hero-actions">
+        <a href="https://github.com/toukanno/ai-usage-bar/releases/latest" class="btn btn-primary">
+          Download for macOS
+        </a>
+        <a href="https://github.com/toukanno/ai-usage-bar" class="btn btn-ghost" target="_blank">
+          View on GitHub
+        </a>
+      </div>
+      <p class="hero-note">
+        Apple Silicon / Intel 対応 &mdash; 署名・公証済み &mdash; 無料
+      </p>
+    </div>
+  </section>
+
+  <!-- Screenshot -->
+  <section class="screenshot">
+    <div class="container">
+      <div class="screenshot-frame">
+        <img src="https://github.com/user-attachments/assets/fd71ac9c-0304-4913-b0e0-3d2ee20307a3" alt="AI Usage Bar screenshot" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features" id="features">
+    <div class="container">
+      <p class="section-label">Features</p>
+      <h2 class="section-title">必要なものだけ、シンプルに</h2>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">C:81%</div>
+          <h3>メニューバー常時表示</h3>
+          <p>Claude と Codex の残り使用率が常にメニューバーに。ウィンドウ切り替え不要。</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="display:flex;gap:6px;">
+            <span style="color:var(--good);">&#9679;</span>
+            <span style="color:var(--warn);">&#9679;</span>
+            <span style="color:var(--bad);">&#9679;</span>
+          </div>
+          <h3>カラーコード・ステータス</h3>
+          <p>80%以上はグリーン、51-80%はイエロー、50%以下はレッド。一目でわかる。</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">&#8634;</div>
+          <h3>自動リフレッシュ</h3>
+          <p>1〜60分の間隔で自動更新。手動リフレッシュも可能。常に最新のデータ。</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">&#127850;</div>
+          <h3>Chrome Cookie 自動インポート</h3>
+          <p>Chrome のログインセッションを自動取得。面倒な再ログイン不要。</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">W / S</div>
+          <h3>Weekly / Session 切り替え</h3>
+          <p>週間使用量とセッション使用量をワンクリックで切り替え。</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">&#128274;</div>
+          <h3>プライバシー重視</h3>
+          <p>テレメトリ・分析ゼロ。すべてローカル処理。データは外に出ない。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="how-it-works" id="how-it-works">
+    <div class="container">
+      <p class="section-label">Setup</p>
+      <h2 class="section-title">3ステップで完了</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-number">1</div>
+          <h3>Chrome でログイン</h3>
+          <p>Claude または Codex に Chrome でログインしておく</p>
+        </div>
+        <div class="step">
+          <div class="step-number">2</div>
+          <h3>アプリを起動</h3>
+          <p>DMG を開いて Applications にドラッグ&ドロップ。それだけ。</p>
+        </div>
+        <div class="step">
+          <div class="step-number">3</div>
+          <h3>メニューバーを確認</h3>
+          <p>Cookie が自動インポートされ、使用量がすぐに表示される</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta">
+    <div class="container">
+      <div class="cta-box">
+        <h2>クォータ切れの前に、気づこう</h2>
+        <p>無料・オープンソース・署名済み。今すぐダウンロード。</p>
+        <a href="https://github.com/toukanno/ai-usage-bar/releases/latest" class="btn btn-primary">
+          Download for macOS
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <ul class="footer-links">
+        <li><a href="https://github.com/toukanno/ai-usage-bar" target="_blank">GitHub</a></li>
+        <li><a href="https://github.com/toukanno/ai-usage-bar/releases/latest" target="_blank">Releases</a></li>
+        <li><a href="https://github.com/toukanno/ai-usage-bar/blob/main/LICENSE" target="_blank">MIT License</a></li>
+      </ul>
+      <p>&copy; 2026 AI Usage Bar. Built with care for developers.</p>
+    </div>
+  </footer>
+</body>
+</html>
