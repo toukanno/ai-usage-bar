@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,7 +10,7 @@
     <main class="app-shell">
       <header class="topbar">
         <p class="eyebrow">AI Usage Bar</p>
-        <button id="refresh-button" class="ghost-button">Refresh</button>
+        <button id="refresh-button" class="ghost-button" data-i18n="refresh"></button>
       </header>
 
       <section class="loading-skeleton" id="loading-skeleton">
@@ -32,27 +32,34 @@
 
       <footer class="footer">
         <div class="footer-top">
-          <p id="last-updated">Last updated: -</p>
-          <button id="quit-button" class="ghost-button quit-button">Quit</button>
+          <p id="last-updated" data-i18n="loading"></p>
+          <button id="quit-button" class="ghost-button quit-button" data-i18n="quit"></button>
         </div>
         <div class="footer-bottom">
           <div class="settings-grid">
-            <div class="tray-mode-toggle" id="tray-mode-toggle" title="Switch menubar display">
-              <span class="toggle-label">Menubar</span>
+            <div class="tray-mode-toggle" id="tray-mode-toggle" data-i18n-title="switchMenubar">
+              <span class="toggle-label" data-i18n="menubar"></span>
               <div class="toggle-segment">
-                <button class="toggle-option" data-mode="weekly">Weekly</button>
-                <button class="toggle-option" data-mode="session">Session</button>
+                <button class="toggle-option" data-mode="weekly" data-i18n="weekly"></button>
+                <button class="toggle-option" data-mode="session" data-i18n="session"></button>
               </div>
             </div>
             <label class="interval-setting" for="refresh-interval">
-              <span class="toggle-label">Refresh</span>
+              <span class="toggle-label" data-i18n="refreshInterval"></span>
               <select id="refresh-interval" class="interval-select">
-                <option value="1">1 min</option>
-                <option value="3">3 min</option>
-                <option value="5">5 min</option>
-                <option value="10">10 min</option>
-                <option value="15">15 min</option>
-                <option value="30">30 min</option>
+                <option value="1" data-i18n="interval.1"></option>
+                <option value="3" data-i18n="interval.3"></option>
+                <option value="5" data-i18n="interval.5"></option>
+                <option value="10" data-i18n="interval.10"></option>
+                <option value="15" data-i18n="interval.15"></option>
+                <option value="30" data-i18n="interval.30"></option>
+              </select>
+            </label>
+            <label class="interval-setting" for="language-select">
+              <span class="toggle-label" data-i18n="language"></span>
+              <select id="language-select" class="interval-select">
+                <option value="ja">日本語</option>
+                <option value="en">English</option>
               </select>
             </label>
           </div>
@@ -68,8 +75,8 @@
             <p class="provider-status"></p>
           </div>
           <div class="provider-actions">
-            <button class="ghost-button login-button">Login</button>
-            <button class="ghost-button open-button">Open</button>
+            <button class="ghost-button login-button" data-i18n="login"></button>
+            <button class="ghost-button open-button" data-i18n="open"></button>
           </div>
         </div>
         <div class="item-list"></div>

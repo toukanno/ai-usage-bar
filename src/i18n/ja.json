@@ -1,0 +1,42 @@
+{
+  "refresh": "\u66f4\u65b0",
+  "refreshing": "\u66f4\u65b0\u4e2d\u2026",
+  "quit": "\u7d42\u4e86",
+  "lastUpdated": "\u6700\u7d42\u66f4\u65b0: {{time}}",
+  "loading": "\u8aad\u307f\u8fbc\u307f\u4e2d\u2026",
+  "menubar": "\u8868\u793a",
+  "weekly": "\u9031\u9593",
+  "session": "\u30bb\u30c3\u30b7\u30e7\u30f3",
+  "refreshInterval": "\u66f4\u65b0\u9593\u9694",
+  "switchMenubar": "\u30e1\u30cb\u30e5\u30fc\u30d0\u30fc\u8868\u793a\u3092\u5207\u308a\u66ff\u3048",
+  "login": "\u30ed\u30b0\u30a4\u30f3",
+  "open": "\u958b\u304f",
+  "loginInChrome": "Chrome \u3067\u30ed\u30b0\u30a4\u30f3",
+  "language": "\u8a00\u8a9e",
+
+  "status.ok": "\u540c\u671f\u6e08\u307f",
+  "status.loading": "\u66f4\u65b0\u4e2d",
+  "status.needsAuth": "\u30ed\u30b0\u30a4\u30f3\u304c\u5fc5\u8981",
+  "status.browserAuth": "Chrome \u63a5\u7d9a\u6e08\u307f",
+  "status.error": "\u66f4\u65b0\u5931\u6557",
+  "status.default": "\u672a\u53d6\u5f97",
+
+  "percentLeft": "\u6b8b\u308a {{value}}%",
+  "percentNA": "N/A",
+
+  "empty.needsAuth": "Chrome \u3067\u30ed\u30b0\u30a4\u30f3\u5f8c\u3001\u66f4\u65b0\u3092\u62bc\u3057\u3066\u304f\u3060\u3055\u3044",
+  "empty.noData": "\u4f7f\u7528\u30c7\u30fc\u30bf\u304c\u3042\u308a\u307e\u305b\u3093",
+
+  "label.currentSession": "\u73fe\u5728\u306e\u30bb\u30c3\u30b7\u30e7\u30f3",
+  "label.allModels": "\u3059\u3079\u3066\u306e\u30e2\u30c7\u30eb",
+  "label.sonnetOnly": "Sonnet \u306e\u307f",
+  "label.5hourLimit": "5\u6642\u9593\u5236\u9650",
+  "label.weeklyLimit": "\u9031\u9593\u5236\u9650",
+
+  "interval.1": "1\u5206",
+  "interval.3": "3\u5206",
+  "interval.5": "5\u5206",
+  "interval.10": "10\u5206",
+  "interval.15": "15\u5206",
+  "interval.30": "30\u5206"
+}

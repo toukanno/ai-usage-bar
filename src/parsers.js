@@ -2,16 +2,19 @@ const CLAUDE_LABELS = [
   {
     id: "current-session",
     match: /^(現在のセッション|current session)$/i,
+    labelKey: "label.currentSession",
     label: "Current session",
   },
   {
     id: "weekly-all-models",
     match: /^(すべてのモデル|all models)$/i,
+    labelKey: "label.allModels",
     label: "All models",
   },
   {
     id: "weekly-sonnet",
     match: /sonnet/i,
+    labelKey: "label.sonnetOnly",
     label: "Sonnet only",
   },
 ];
@@ -93,6 +96,7 @@ function parseClaudeUsage(text) {
     items.push({
       id: labelConfig.id,
       label: labelConfig.label,
+      labelKey: labelConfig.labelKey,
       usedPercent,
       remainingPercent: usedPercent === null ? null : Math.max(0, 100 - usedPercent),
       resetText: resetLine,

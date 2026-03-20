@@ -22,6 +22,7 @@ const {
   parseClaudeUsage,
   parseCodexUsage,
 } = require("./parsers");
+const { setLanguage, getLanguage, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } = require("./i18n");
 
 const rendererUrl = process.env.ELECTRON_RENDERER_URL;
 const isDev = !app.isPackaged;
@@ -32,6 +33,7 @@ const DEFAULT_SETTINGS = {
   trayMode: "weekly",
   refreshIntervalMinutes: 5,
   launchAtLogin: true,
+  language: DEFAULT_LANGUAGE,
 };
 const HIDDEN_SCRAPE_DELAY_MS = 3500;
 const PROVIDER_REFRESH_RETRIES = 3;
@@ -106,6 +108,7 @@ function normalizeSettings(raw) {
     refreshIntervalMinutes: sanitizeRefreshInterval(settings.refreshIntervalMinutes),
     launchAtLogin:
       typeof settings.launchAtLogin === "boolean" ? settings.launchAtLogin : DEFAULT_SETTINGS.launchAtLogin,
+    language: SUPPORTED_LANGUAGES.includes(settings.language) ? settings.language : DEFAULT_SETTINGS.language,
   };
 }
 
@@ -123,6 +126,7 @@ function saveSettings(settings) {
 }
 
 let cachedSettings = loadSettings();
+setLanguage(cachedSettings.language);
 
 function getSettings() {
   return { ...cachedSettings };
@@ -1023,6 +1027,16 @@ ipcMain.handle("set-refresh-interval", (_event, minutes) => {
   scheduleRefresh();
   broadcastState();
   return nextMinutes;
+});
+ipcMain.handle("get-language", () => getLanguage());
+ipcMain.handle("get-supported-languages", () => SUPPORTED_LANGUAGES);
+ipcMain.handle("set-language", (_event, lang) => {
+  if (!SUPPORTED_LANGUAGES.includes(lang)) return getLanguage();
+  setLanguage(lang);
+  updateSettings({ language: lang });
+  state.settings = getSettings();
+  broadcastState();
+  return lang;
 });
 ipcMain.handle("quit-app", () => {
   app.quit();

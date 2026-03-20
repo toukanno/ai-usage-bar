@@ -9,6 +9,9 @@ contextBridge.exposeInMainWorld("usageMonitor", {
   setTrayMode: (mode) => ipcRenderer.invoke("set-tray-mode", mode),
   getRefreshInterval: () => ipcRenderer.invoke("get-refresh-interval"),
   setRefreshInterval: (minutes) => ipcRenderer.invoke("set-refresh-interval", minutes),
+  getLanguage: () => ipcRenderer.invoke("get-language"),
+  getSupportedLanguages: () => ipcRenderer.invoke("get-supported-languages"),
+  setLanguage: (lang) => ipcRenderer.invoke("set-language", lang),
   quit: () => ipcRenderer.invoke("quit-app"),
   onStateUpdated: (callback) => {
     const listener = (_event, state) => callback(state);

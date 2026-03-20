@@ -6,7 +6,36 @@ const lastUpdated = document.getElementById("last-updated");
 const refreshButton = document.getElementById("refresh-button");
 const trayModeToggle = document.getElementById("tray-mode-toggle");
 const refreshIntervalSelect = document.getElementById("refresh-interval");
+const languageSelect = document.getElementById("language-select");
 
+// --- i18n ---
+import en from "../i18n/en.json";
+import ja from "../i18n/ja.json";
+
+const locales = { en, ja };
+let currentLang = "ja";
+
+function t(key, params) {
+  const dict = locales[currentLang] || locales.ja;
+  let text = dict[key] || locales.en[key] || key;
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      text = text.replace(`{{${k}}}`, v);
+    }
+  }
+  return text;
+}
+
+function applyI18n() {
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    el.title = t(el.dataset.i18nTitle);
+  });
+}
+
+// --- Formatting ---
 function formatTimestamp(value) {
   if (!value) {
     return "-";
@@ -15,20 +44,14 @@ function formatTimestamp(value) {
 }
 
 function formatStatus(status) {
-  switch (status) {
-    case "ok":
-      return "Synced";
-    case "loading":
-      return "Refreshing";
-    case "needs-auth":
-      return "Login required";
-    case "browser-auth":
-      return "Chrome connected";
-    case "error":
-      return "Update failed";
-    default:
-      return "Not loaded";
-  }
+  const statusMap = {
+    "ok": "status.ok",
+    "loading": "status.loading",
+    "needs-auth": "status.needsAuth",
+    "browser-auth": "status.browserAuth",
+    "error": "status.error",
+  };
+  return t(statusMap[status] || "status.default");
 }
 
 function getProgressColorClass(percent) {
@@ -47,9 +70,11 @@ function getPercentToneClass(percent) {
 
 function renderUsageItem(item) {
   const fragment = itemTemplate.content.cloneNode(true);
-  fragment.querySelector(".usage-label").textContent = item.label;
+  fragment.querySelector(".usage-label").textContent = item.labelKey ? t(item.labelKey) : item.label;
   const percentNode = fragment.querySelector(".usage-percent");
-  percentNode.textContent = typeof item.remainingPercent === "number" ? `${item.remainingPercent}% left` : "N/A";
+  percentNode.textContent = typeof item.remainingPercent === "number"
+    ? t("percentLeft", { value: item.remainingPercent })
+    : t("percentNA");
   const percentToneClass = getPercentToneClass(item.remainingPercent);
   if (percentToneClass) {
     percentNode.classList.add(percentToneClass);
@@ -90,18 +115,18 @@ function renderProvider(providerId, provider) {
     if (provider.status === "needs-auth") {
       empty.innerHTML =
         '<svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
-        + '<span>Log in via Chrome, then press Refresh</span>';
+        + `<span>${t("empty.needsAuth")}</span>`;
     } else {
       empty.innerHTML =
         '<svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="4" height="9"/><rect x="10" y="7" width="4" height="14"/><rect x="17" y="3" width="4" height="18"/></svg>'
-        + '<span>No usage data yet</span>';
+        + `<span>${t("empty.noData")}</span>`;
     }
     itemList.appendChild(empty);
   }
 
   const loginButton = fragment.querySelector(".login-button");
   if (provider.status === "needs-auth" || provider.status === "error") {
-    loginButton.textContent = "Login in Chrome";
+    loginButton.textContent = t("loginInChrome");
     loginButton.addEventListener("click", () => {
       window.usageMonitor.openLogin(providerId);
     });
@@ -109,7 +134,9 @@ function renderProvider(providerId, provider) {
     loginButton.remove();
   }
 
-  fragment.querySelector(".open-button").addEventListener("click", () => {
+  const openButton = fragment.querySelector(".open-button");
+  openButton.textContent = t("open");
+  openButton.addEventListener("click", () => {
     window.usageMonitor.openExternal(providerId);
   });
 
@@ -126,10 +153,10 @@ function render(state) {
   }
 
   lastUpdated.textContent = state.lastUpdatedAt
-    ? `Last updated: ${formatTimestamp(state.lastUpdatedAt)}`
-    : "Loading…";
+    ? t("lastUpdated", { time: formatTimestamp(state.lastUpdatedAt) })
+    : t("loading");
 
-  refreshButton.textContent = state.isRefreshing ? "Refreshing…" : "Refresh";
+  refreshButton.textContent = state.isRefreshing ? t("refreshing") : t("refresh");
   refreshButton.disabled = !!state.isRefreshing;
   if (state.settings?.refreshIntervalMinutes) {
     refreshIntervalSelect.value = String(state.settings.refreshIntervalMinutes);
@@ -142,7 +169,7 @@ function render(state) {
 }
 
 refreshButton.addEventListener("click", () => {
-  refreshButton.textContent = "Refreshing…";
+  refreshButton.textContent = t("refreshing");
   refreshButton.disabled = true;
   window.usageMonitor.refreshAll();
 });
@@ -176,12 +203,27 @@ refreshIntervalSelect.addEventListener("change", async () => {
   }
 });
 
+// Language switch
+languageSelect.addEventListener("change", async () => {
+  const lang = languageSelect.value;
+  currentLang = lang;
+  await window.usageMonitor.setLanguage(lang);
+  applyI18n();
+  const state = await window.usageMonitor.getState();
+  render(state);
+});
+
+// Init
 Promise.all([
   window.usageMonitor.getTrayMode(),
   window.usageMonitor.getRefreshInterval(),
-]).then(([mode, refreshInterval]) => {
+  window.usageMonitor.getLanguage(),
+]).then(([mode, refreshInterval, lang]) => {
   setToggleActive(mode);
   refreshIntervalSelect.value = String(refreshInterval);
+  currentLang = lang;
+  languageSelect.value = lang;
+  applyI18n();
 });
 
 window.usageMonitor.getState().then(render);

@@ -13,6 +13,7 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, "src/main.js"),
           parsers: resolve(__dirname, "src/parsers.js"),
+          i18n: resolve(__dirname, "src/i18n/index.js"),
         },
       },
     },

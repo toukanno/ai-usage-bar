@@ -1,0 +1,42 @@
+{
+  "refresh": "Refresh",
+  "refreshing": "Refreshing\u2026",
+  "quit": "Quit",
+  "lastUpdated": "Last updated: {{time}}",
+  "loading": "Loading\u2026",
+  "menubar": "Menubar",
+  "weekly": "Weekly",
+  "session": "Session",
+  "refreshInterval": "Refresh",
+  "switchMenubar": "Switch menubar display",
+  "login": "Login",
+  "open": "Open",
+  "loginInChrome": "Login in Chrome",
+  "language": "Language",
+
+  "status.ok": "Synced",
+  "status.loading": "Refreshing",
+  "status.needsAuth": "Login required",
+  "status.browserAuth": "Chrome connected",
+  "status.error": "Update failed",
+  "status.default": "Not loaded",
+
+  "percentLeft": "{{value}}% left",
+  "percentNA": "N/A",
+
+  "empty.needsAuth": "Log in via Chrome, then press Refresh",
+  "empty.noData": "No usage data yet",
+
+  "label.currentSession": "Current session",
+  "label.allModels": "All models",
+  "label.sonnetOnly": "Sonnet only",
+  "label.5hourLimit": "5-hour limit",
+  "label.weeklyLimit": "Weekly limit",
+
+  "interval.1": "1 min",
+  "interval.3": "3 min",
+  "interval.5": "5 min",
+  "interval.10": "10 min",
+  "interval.15": "15 min",
+  "interval.30": "30 min"
+}
