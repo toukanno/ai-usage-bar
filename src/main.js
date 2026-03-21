@@ -23,6 +23,7 @@ const {
   parseCodexUsage,
 } = require("./parsers");
 const { setLanguage, getLanguage, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } = require("./i18n");
+const { autoUpdater } = require("electron-updater");
 
 const rendererUrl = process.env.ELECTRON_RENDERER_URL;
 const isDev = !app.isPackaged;
@@ -1049,6 +1050,32 @@ app.whenReady().then(() => {
   }
   if (isDev && app.dock && typeof app.dock.show === "function") {
     app.dock.show();
+  }
+
+  // Auto-update (production only)
+  if (!isDev) {
+    autoUpdater.logger = {
+      info: (...args) => log("info", "[AutoUpdater]", ...args),
+      warn: (...args) => log("warn", "[AutoUpdater]", ...args),
+      error: (...args) => log("error", "[AutoUpdater]", ...args),
+      debug: (...args) => log("debug", "[AutoUpdater]", ...args),
+    };
+    autoUpdater.on("checking-for-update", () => {
+      log("info", "Checking for update...");
+    });
+    autoUpdater.on("update-available", (info) => {
+      log("info", "Update available:", info.version);
+    });
+    autoUpdater.on("update-not-available", () => {
+      log("info", "App is up to date.");
+    });
+    autoUpdater.on("update-downloaded", (info) => {
+      log("info", "Update downloaded:", info.version);
+    });
+    autoUpdater.on("error", (err) => {
+      log("error", "Auto-update error:", err.message);
+    });
+    autoUpdater.checkForUpdatesAndNotify();
   }
 
   applyLaunchAtLoginSetting();

@@ -47,7 +47,14 @@
         "dmg",
         "zip"
       ]
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "toukanno",
+        "repo": "ai-usage-bar"
+      }
+    ]
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -60,5 +67,7 @@
     "electron-builder": "^25.1.8",
     "electron-vite": "^3.1.0"
   },
-  "dependencies": {}
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  }
 }
