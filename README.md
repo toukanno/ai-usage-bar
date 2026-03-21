@@ -61,9 +61,11 @@ If `pnpm` is already on your `PATH`, you can replace `npx pnpm` with `pnpm`.
 ### Build
 
 ```bash
-npx pnpm build         # production bundles only
-npx pnpm run pack      # unpacked .app in dist/mac-arm64
-npx pnpm dist          # macOS distributable .dmg / .zip
+npx pnpm build                # production bundles only
+npx pnpm run pack             # unpacked .app in dist/mac-arm64
+npx pnpm dist                 # macOS distributable .dmg / .zip
+npx pnpm dist:mac:prod        # arm64 DMG (Apple Silicon)
+npx pnpm dist:mac:prod:x64    # x64 DMG (Intel)
 ```
 
 ### Logging
