@@ -68,6 +68,6 @@
     "electron-vite": "^5.0.0"
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.8.9"
   }
 }
