@@ -33,6 +33,17 @@ macOS Gatekeeper の警告が出る場合:
 - **Structured logs** — log output written to `~/Library/Logs/AI Usage Bar/ai-usage-bar.log`
 - **Privacy first** — zero telemetry, zero analytics. Everything stays local.
 
+## Tech Stack
+
+| Category | Technology |
+|----------|-----------|
+| Framework | [Electron](https://www.electronjs.org/) |
+| Language | TypeScript / JavaScript (Node.js) |
+| Package Manager | pnpm |
+| Build | electron-builder |
+| Platform | macOS (Apple Silicon & Intel) |
+| Data Sources | Claude API, Codex API (via Chrome cookies) |
+
 ## Getting Started
 
 1. Log in to Claude / Codex in Chrome
@@ -88,6 +99,18 @@ Available values: `debug`, `info`, `warn`, `error`.
 | `Login required` keeps appearing | Open the provider in Chrome, complete the login, then click Refresh |
 | App icon shows in Dock | Rebuild the app — `LSUIElement=true` hides the Dock icon in production builds |
 | `pnpm: command not found` (dev) | Use `npx pnpm ...` or install pnpm globally |
+
+## Contributing
+
+Bug reports, feature requests, and pull requests are welcome!
+
+1. Fork this repository
+2. Create a feature branch (`git checkout -b feature/your-feature`)
+3. Commit your changes (`git commit -m 'feat: add your feature'`)
+4. Push to the branch (`git push origin feature/your-feature`)
+5. Open a Pull Request
+
+Please test your changes on macOS before submitting.
 
 ## Credits
 
