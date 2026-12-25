@@ -6,39 +6,58 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
-    runs-on: macos-latest
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 22
 
       - uses: pnpm/action-setup@v6
         with:
           version: 10
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
 
-      - name: Run tests
-        run: pnpm test
+  package-macos:
+    name: Package and verify Apple Silicon DMG
+    needs: test
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
 
-      - name: Build
-        run: pnpm build
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
 
       - name: Package Apple Silicon DMG
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: pnpm exec electron-builder --mac dmg --arm64 --publish never
+        run: pnpm exec electron-builder --mac dmg --arm64 --publish never -c.directories.output=release
 
       - name: Verify disk image
-        run: hdiutil verify dist/*-arm64.dmg
+        run: hdiutil verify release/*-arm64.dmg
 
       - uses: actions/upload-artifact@v7
         with:
           name: ai-usage-bar-macos-arm64
-          path: dist/*-arm64.dmg
+          path: release/*-arm64.dmg
           if-no-files-found: error
