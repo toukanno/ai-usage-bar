@@ -33,6 +33,7 @@ const CODEX_LABEL_MAP = [
 
 function normalizeLines(text) {
   return text
+    .replace(/[０-９．＋－％]/g, (character) => String.fromCharCode(character.charCodeAt(0) - 0xfee0))
     .split(/\r?\n/)
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean);
@@ -106,25 +107,25 @@ function parseClaudeUsage(text) {
     });
   }
 
-  if (!items.length) {
-    throw new Error("Claude usage blocks were not found");
+  if (!items.some((item) => item.remainingPercent !== null)) {
+    throw new Error("Claude usage percentages were not found");
   }
 
   return items;
 }
 
-function findCodexTitle(lines, percentIndex) {
+function findCodexTitleIndex(lines, percentIndex) {
   for (let index = percentIndex - 1; index >= Math.max(0, percentIndex - 3); index -= 1) {
     const line = lines[index];
     if (!line || parsePercent(line) !== null || looksLikeReset(line)) {
       continue;
     }
     if (CODEX_IGNORED_TITLES.some((pattern) => pattern.test(line))) {
-      continue;
+      return -1;
     }
-    return line;
+    return index;
   }
-  return null;
+  return -1;
 }
 
 function normalizeCodexLabel(raw) {
@@ -163,18 +164,24 @@ function parseCodexUsage(text) {
       continue;
     }
 
-    const title = findCodexTitle(lines, index);
-    if (!title || seenTitles.has(title)) {
+    const titleIndex = findCodexTitleIndex(lines, index);
+    if (titleIndex < 0) {
+      continue;
+    }
+    const label = normalizeCodexLabel(lines[titleIndex]);
+    if (seenTitles.has(label)) {
       continue;
     }
 
     const remainingPercent = parsePercent(line);
-    const resetText = normalizeResetText(
-      findNearby(lines, remainingOnNextLine ? index + 1 : index, looksLikeReset, 2),
+    const resetBeforeValue = lines.slice(titleIndex + 1, index).find(looksLikeReset);
+    const isNextCard = (candidate) => CODEX_LABEL_MAP.some(({ match }) => match.test(candidate))
+      || CODEX_IGNORED_TITLES.some((pattern) => !looksLikeReset(candidate) && pattern.test(candidate));
+    const resetAfterValue = findNearby(
+      lines, remainingOnNextLine ? index + 1 : index, looksLikeReset, 2, isNextCard,
     );
-    seenTitles.add(title);
-
-    const label = normalizeCodexLabel(title);
+    const resetText = normalizeResetText(resetBeforeValue ?? resetAfterValue);
+    seenTitles.add(label);
     items.push({
       id: label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
       label,

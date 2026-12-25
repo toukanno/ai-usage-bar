@@ -159,3 +159,41 @@ test("out-of-range percentages are ignored", () => {
   `);
   assert.deepEqual(items.map((item) => item.remainingPercent), [0]);
 });
+
+test("Codex associates reset times with their own card regardless of position", () => {
+  const items = parseCodexUsage(`
+    Weekly limit
+    38% remaining
+    5-hour limit
+    Resets at 16:00
+    60% remaining
+  `);
+  assert.equal(items[0].resetText, null);
+  assert.equal(items[1].resetText, "Resets at 16:00");
+});
+
+test("Codex parses full-width digits and deduplicates equivalent labels", () => {
+  const items = parseCodexUsage(`
+    Weekly limit
+    ４０．５％ remaining
+    週あたりの使用制限
+    残り 25%
+  `);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].remainingPercent, 40.5);
+});
+
+test("Codex does not attribute credit balances to quota cards", () => {
+  const items = parseCodexUsage(`
+    Weekly limit
+    Credits
+    70% remaining
+    5-hour limit
+    60% remaining
+  `);
+  assert.deepEqual(items.map((item) => item.id), ["5-hour-limit"]);
+});
+
+test("Claude waits when usage headings appear before percentage data", () => {
+  assert.throws(() => parseClaudeUsage("Current session\nResets at 10:00"), /percentages/);
+});
