@@ -56,6 +56,40 @@ jobs:
       - name: Verify disk image
         run: hdiutil verify release/*-arm64.dmg
 
+      - name: Launch packaged app
+        shell: bash
+        run: |
+          smoke_dir="$(mktemp -d)"
+          mount_point="$smoke_dir/mount"
+          mkdir "$mount_point"
+          app_pid=""
+          cleanup() {
+            if [[ -n "$app_pid" ]]; then
+              kill "$app_pid" 2>/dev/null || true
+              wait "$app_pid" 2>/dev/null || true
+            fi
+            hdiutil detach "$mount_point" >/dev/null 2>&1 || true
+            rm -rf "$smoke_dir"
+          }
+          trap cleanup EXIT
+
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_point" release/*-arm64.dmg
+          ditto "$mount_point/AI Usage Bar.app" "$smoke_dir/AI Usage Bar.app"
+          "$smoke_dir/AI Usage Bar.app/Contents/MacOS/AI Usage Bar" \
+            --user-data-dir="$smoke_dir/profile" > "$smoke_dir/app.log" 2>&1 &
+          app_pid=$!
+          for attempt in {1..20}; do
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              break
+            fi
+            if grep -q "AI Usage Bar started" "$smoke_dir/app.log"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$smoke_dir/app.log"
+          exit 1
+
       - uses: actions/upload-artifact@v7
         with:
           name: ai-usage-bar-macos-arm64
