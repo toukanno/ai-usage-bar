@@ -38,5 +38,8 @@
   "interval.5": "5 min",
   "interval.10": "10 min",
   "interval.15": "15 min",
-  "interval.30": "30 min"
+  "interval.30": "30 min",
+  "interval.60": "60 min",
+  "interval.custom": "{{minutes}} min",
+  "settingsError": "Settings could not be saved."
 }

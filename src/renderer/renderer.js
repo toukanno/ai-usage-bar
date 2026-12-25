@@ -7,6 +7,7 @@ const refreshButton = document.getElementById("refresh-button");
 const trayModeToggle = document.getElementById("tray-mode-toggle");
 const refreshIntervalSelect = document.getElementById("refresh-interval");
 const languageSelect = document.getElementById("language-select");
+const settingsError = document.getElementById("settings-error");
 
 // --- i18n ---
 import en from "../i18n/en.json";
@@ -14,6 +15,7 @@ import ja from "../i18n/ja.json";
 
 const locales = { en, ja };
 let currentLang = "ja";
+let savedRefreshInterval;
 
 function t(key, params) {
   const dict = locales[currentLang] || locales.ja;
@@ -27,6 +29,7 @@ function t(key, params) {
 }
 
 function applyI18n() {
+  document.documentElement.lang = currentLang;
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     el.textContent = t(el.dataset.i18n);
   });
@@ -159,7 +162,7 @@ function render(state) {
   refreshButton.textContent = state.isRefreshing ? t("refreshing") : t("refresh");
   refreshButton.disabled = !!state.isRefreshing;
   if (state.settings?.refreshIntervalMinutes) {
-    refreshIntervalSelect.value = String(state.settings.refreshIntervalMinutes);
+    selectRefreshInterval(state.settings.refreshIntervalMinutes);
   }
 
   providersRoot.innerHTML = "";
@@ -181,36 +184,71 @@ document.getElementById("quit-button").addEventListener("click", () => {
 // Tray mode toggle
 function setToggleActive(mode) {
   trayModeToggle.querySelectorAll(".toggle-option").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.mode === mode);
+    const active = btn.dataset.mode === mode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
   });
 }
 
-trayModeToggle.addEventListener("click", (e) => {
-  const btn = e.target.closest(".toggle-option");
-  if (!btn) return;
-  const mode = btn.dataset.mode;
-  setToggleActive(mode);
-  window.usageMonitor.setTrayMode(mode);
+function selectRefreshInterval(minutes) {
+  const value = String(minutes);
+  let option = Array.from(refreshIntervalSelect.options).find((entry) => entry.value === value);
+  if (!option) {
+    refreshIntervalSelect.querySelector("[data-custom-interval]")?.remove();
+    option = document.createElement("option");
+    option.value = value;
+    option.dataset.customInterval = "";
+    refreshIntervalSelect.add(option);
+  }
+  if ("customInterval" in option.dataset) {
+    option.textContent = t("interval.custom", { minutes });
+  }
+  refreshIntervalSelect.value = value;
+  savedRefreshInterval = value;
+}
+
+async function saveSetting(update, restore) {
+  settingsError.textContent = "";
+  try {
+    await update();
+  } catch {
+    restore?.();
+    settingsError.textContent = t("settingsError");
+  }
+}
+
+trayModeToggle.addEventListener("click", async (event) => {
+  const button = event.target.closest(".toggle-option");
+  if (!button) return;
+  await saveSetting(async () => {
+    setToggleActive(await window.usageMonitor.setTrayMode(button.dataset.mode));
+  });
 });
 
 refreshIntervalSelect.addEventListener("change", async () => {
   refreshIntervalSelect.disabled = true;
   try {
-    const minutes = await window.usageMonitor.setRefreshInterval(refreshIntervalSelect.value);
-    refreshIntervalSelect.value = String(minutes);
+    await saveSetting(async () => {
+      selectRefreshInterval(await window.usageMonitor.setRefreshInterval(refreshIntervalSelect.value));
+    }, () => {
+      refreshIntervalSelect.value = savedRefreshInterval;
+    });
   } finally {
     refreshIntervalSelect.disabled = false;
   }
 });
 
-// Language switch
 languageSelect.addEventListener("change", async () => {
-  const lang = languageSelect.value;
-  currentLang = lang;
-  await window.usageMonitor.setLanguage(lang);
-  applyI18n();
-  const state = await window.usageMonitor.getState();
-  render(state);
+  languageSelect.disabled = true;
+  try {
+    await saveSetting(async () => {
+      currentLang = await window.usageMonitor.setLanguage(languageSelect.value);
+      applyI18n();
+    }, () => { languageSelect.value = currentLang; });
+    render(await window.usageMonitor.getState());
+  } finally {
+    languageSelect.disabled = false;
+  }
 });
 
 // Init
@@ -220,10 +258,10 @@ Promise.all([
   window.usageMonitor.getLanguage(),
 ]).then(([mode, refreshInterval, lang]) => {
   setToggleActive(mode);
-  refreshIntervalSelect.value = String(refreshInterval);
   currentLang = lang;
   languageSelect.value = lang;
   applyI18n();
+  selectRefreshInterval(refreshInterval);
 });
 
 window.usageMonitor.getState().then(render);

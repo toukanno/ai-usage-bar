@@ -96,7 +96,9 @@ function getSettingsPath() {
 }
 
 function sanitizeRefreshInterval(value) {
-  const parsed = Number(value);
+  const parsed = typeof value === "number" || (typeof value === "string" && value.trim())
+    ? Number(value)
+    : NaN;
   if (!Number.isFinite(parsed)) {
     return DEFAULT_SETTINGS.refreshIntervalMinutes;
   }
@@ -123,8 +125,21 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-  fs.mkdirSync(path.dirname(getSettingsPath()), { recursive: true });
-  fs.writeFileSync(getSettingsPath(), JSON.stringify(normalizeSettings(settings), null, 2));
+  const settingsPath = getSettingsPath();
+  const pendingPath = `${settingsPath}.${process.pid}.tmp`;
+  fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+  try {
+    fs.writeFileSync(pendingPath, JSON.stringify(settings, null, 2), { mode: 0o600 });
+    fs.renameSync(pendingPath, settingsPath);
+  } catch (error) {
+    try {
+      fs.rmSync(pendingPath, { force: true });
+    } catch (cleanupError) {
+      log("warn", "Could not remove an incomplete settings file", { code: cleanupError.code });
+    }
+    log("warn", "Could not save settings", { code: error.code });
+    throw error;
+  }
 }
 
 let cachedSettings = loadSettings();
@@ -135,11 +150,9 @@ function getSettings() {
 }
 
 function updateSettings(patch) {
-  cachedSettings = normalizeSettings({
-    ...cachedSettings,
-    ...patch,
-  });
-  saveSettings(cachedSettings);
+  const nextSettings = normalizeSettings({ ...cachedSettings, ...patch });
+  saveSettings(nextSettings);
+  cachedSettings = nextSettings;
   return getSettings();
 }
 
@@ -1041,8 +1054,8 @@ ipcMain.handle("get-language", () => getLanguage());
 ipcMain.handle("get-supported-languages", () => SUPPORTED_LANGUAGES);
 ipcMain.handle("set-language", (_event, lang) => {
   if (!SUPPORTED_LANGUAGES.includes(lang)) return getLanguage();
-  setLanguage(lang);
   updateSettings({ language: lang });
+  setLanguage(lang);
   state.settings = getSettings();
   broadcastState();
   return lang;
