@@ -5,6 +5,8 @@ on:
     paths:
       - 'scripts/mas-probe/**'
       - '.github/workflows/mas-sandbox-probe.yml'
+  push:
+    branches: [codex/mac-app-store-sandbox]
   workflow_dispatch:
 
 permissions:
