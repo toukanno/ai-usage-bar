@@ -1,6 +1,6 @@
 # AI Usage Bar
 
-<img width="1238" height="607" alt="AI Usage Bar screenshot" src="https://github.com/user-attachments/assets/fd71ac9c-0304-4913-b0e0-3d2ee20307a3" />
+![AI Usage Bar product illustration showing sample Claude and Codex quotas](docs/usage-bar-hero.jpg)
 
 A macOS menubar app that tracks your [Claude](https://claude.ai) and [Codex](https://chatgpt.com/codex) usage in real time. See remaining quotas at a glance without leaving your editor.
 
