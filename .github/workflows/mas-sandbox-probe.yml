@@ -1,0 +1,33 @@
+name: Mac App Store sandbox probe
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/mas-probe/**'
+      - '.github/workflows/mas-sandbox-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile and sign both sandbox variants
+        run: |
+          mkdir -p "$RUNNER_TEMP/mas-probe"
+          swiftc scripts/mas-probe/UsageReachability.swift -o "$RUNNER_TEMP/mas-probe/no-network"
+          cp "$RUNNER_TEMP/mas-probe/no-network" "$RUNNER_TEMP/mas-probe/network-client"
+          codesign --force --sign - --entitlements scripts/mas-probe/sandbox.plist "$RUNNER_TEMP/mas-probe/no-network"
+          codesign --force --sign - --entitlements scripts/mas-probe/sandbox-network.plist "$RUNNER_TEMP/mas-probe/network-client"
+          codesign --verify --strict "$RUNNER_TEMP/mas-probe/no-network"
+          codesign --verify --strict "$RUNNER_TEMP/mas-probe/network-client"
+      - name: Compare sandbox with and without outgoing connectivity
+        run: |
+          echo 'Sandbox without network entitlement:'
+          "$RUNNER_TEMP/mas-probe/no-network"
+          echo 'Sandbox with network client entitlement:'
+          "$RUNNER_TEMP/mas-probe/network-client"
