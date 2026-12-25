@@ -11,6 +11,7 @@ const {
   ipcMain,
   nativeImage,
   shell,
+  screen,
   session,
 } = require("electron");
 const {
@@ -683,10 +684,14 @@ function createPopupWindow() {
 
 function getPopupPosition() {
   const trayBounds = tray.getBounds();
-  const windowBounds = popupWindow.getBounds();
-  const x = Math.round(trayBounds.x + trayBounds.width / 2 - windowBounds.width / 2);
-  const y = Math.round(trayBounds.y + trayBounds.height + 8);
-  return { x, y };
+  const { workArea } = screen.getDisplayMatching(trayBounds);
+  const width = Math.min(440, workArea.width);
+  const height = Math.min(760, workArea.height);
+  const centeredX = Math.round(trayBounds.x + trayBounds.width / 2 - width / 2);
+  const belowTray = Math.round(trayBounds.y + trayBounds.height + 8);
+  const x = Math.max(workArea.x, Math.min(centeredX, workArea.x + workArea.width - width));
+  const y = Math.max(workArea.y, Math.min(belowTray, workArea.y + workArea.height - height));
+  return { x, y, width, height };
 }
 
 function togglePopupWindow() {
@@ -699,8 +704,7 @@ function togglePopupWindow() {
     return;
   }
 
-  const { x, y } = getPopupPosition();
-  popupWindow.setPosition(x, y, false);
+  popupWindow.setBounds(getPopupPosition(), false);
   popupWindow.show();
   popupWindow.focus();
   refreshAll(false);
@@ -730,7 +734,7 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitForPageSnapshot(hiddenWindow) {
+async function waitForPageSnapshot(hiddenWindow, provider) {
   const startedAt = Date.now();
   let lastSnapshot = null;
 
@@ -743,8 +747,13 @@ async function waitForPageSnapshot(hiddenWindow) {
       })
     `);
 
-    if (lastSnapshot && lastSnapshot.text && lastSnapshot.text.trim()) {
-      return lastSnapshot;
+    if (lastSnapshot?.text?.trim()) {
+      try {
+        provider.parser(lastSnapshot.text);
+        return lastSnapshot;
+      } catch {
+        // Wait for usage cards to finish loading on the dashboard.
+      }
     }
 
     await delay(400);
@@ -793,12 +802,11 @@ async function collectUsage(provider) {
       throw error;
     }
 
-    const snapshot = await waitForPageSnapshot(hiddenWindow);
+    const snapshot = await waitForPageSnapshot(hiddenWindow, provider);
     log("debug", "Collected usage page snapshot", {
       providerId: provider.id,
       url: snapshot.url,
       title: snapshot.title,
-      textPreview: (snapshot.text || "").slice(0, 180),
     });
 
     if (looksLikeAuthPage(snapshot.text, snapshot.url)) {
@@ -1075,7 +1083,9 @@ app.whenReady().then(() => {
     autoUpdater.on("error", (err) => {
       log("error", "Auto-update error:", err.message);
     });
-    autoUpdater.checkForUpdatesAndNotify();
+    autoUpdater.checkForUpdatesAndNotify().catch((error) => {
+      log("warn", "Auto-update check failed", { error: error.message });
+    });
   }
 
   applyLaunchAtLoginSetting();

@@ -27,7 +27,7 @@ const CODEX_IGNORED_TITLES = [
 ];
 
 const CODEX_LABEL_MAP = [
-  { match: /5時間の使用制限|5.?hour/i, label: "5-hour limit" },
+  { match: /5時間の使用制限|5[- ]hours?(?: of usage)?(?: limit)?/i, label: "5-hour limit" },
   { match: /週あたりの使用制限|weekly/i, label: "Weekly limit" },
 ];
 
@@ -39,8 +39,9 @@ function normalizeLines(text) {
 }
 
 function parsePercent(line) {
-  const match = line.match(/(\d{1,3})\s*%/);
-  return match ? Number(match[1]) : null;
+  const match = line.match(/(?<![\d.+-])(\d+(?:\.\d+)?)\s*[%％]/);
+  const value = match ? Number(match[1]) : NaN;
+  return Number.isFinite(value) && value <= 100 ? value : null;
 }
 
 function looksLikeReset(line) {
@@ -60,16 +61,16 @@ function isExpectedUsageLocation(currentUrl, expectedUrl) {
   try {
     const current = new URL(currentUrl);
     const expected = new URL(expectedUrl);
-    return current.origin === expected.origin && current.pathname.startsWith(expected.pathname);
+    return current.origin === expected.origin && current.pathname.replace(/\/+$/, "") === expected.pathname.replace(/\/+$/, "");
   } catch {
     return false;
   }
 }
 
-function findNearby(lines, startIndex, predicate, distance = 4) {
+function findNearby(lines, startIndex, predicate, distance = 4, stop = () => false) {
   for (let offset = 1; offset <= distance; offset += 1) {
     const line = lines[startIndex + offset];
-    if (!line) {
+    if (!line || stop(line)) {
       break;
     }
     if (predicate(line)) {
@@ -89,8 +90,9 @@ function parseClaudeUsage(text) {
       continue;
     }
 
-    const resetLine = findNearby(lines, index, looksLikeReset, 4);
-    const percentLine = findNearby(lines, index, (line) => parsePercent(line) !== null, 5);
+    const isNextBlock = (line) => CLAUDE_LABELS.some((entry) => entry.match.test(line));
+    const resetLine = findNearby(lines, index, looksLikeReset, 4, isNextBlock);
+    const percentLine = findNearby(lines, index, (line) => parsePercent(line) !== null, 5, isNextBlock);
     const usedPercent = percentLine ? parsePercent(percentLine) : null;
 
     items.push({
@@ -127,18 +129,9 @@ function findCodexTitle(lines, percentIndex) {
 
 function normalizeCodexLabel(raw) {
   for (const entry of CODEX_LABEL_MAP) {
-    if (entry.match.test(raw)) {
-      return entry.label;
-    }
-  }
-
-  const modelMatch = raw.match(/^([\w.-]+)\s+/);
-  if (modelMatch) {
-    const rest = raw.slice(modelMatch[0].length);
-    for (const entry of CODEX_LABEL_MAP) {
-      if (entry.match.test(rest)) {
-        return `${modelMatch[1]} ${entry.label}`;
-      }
+    const match = raw.match(entry.match);
+    if (match) {
+      return [raw.slice(0, match.index).trim(), entry.label].filter(Boolean).join(" ");
     }
   }
 
@@ -201,9 +194,7 @@ function parseCodexUsage(text) {
 
 function getPrimaryMetric(items, preferredIds) {
   for (const id of preferredIds) {
-    const match = items.find(
-      (item) => item.id === id || item.id.includes(id) || (item.label && item.label.includes(id)),
-    );
+    const match = items.find((item) => item.id === id && Number.isFinite(item.remainingPercent));
     if (match && typeof match.remainingPercent === "number") {
       return match.remainingPercent;
     }
@@ -215,7 +206,7 @@ function getPrimaryMetric(items, preferredIds) {
 
 function getProviderMetric(state, providerId, mode = "weekly") {
   const provider = state.providers[providerId];
-  if (!provider || provider.status !== "ok") {
+  if (!provider || !["ok", "loading"].includes(provider.status)) {
     return null;
   }
 
@@ -229,8 +220,8 @@ function getProviderMetric(state, providerId, mode = "weekly") {
 
   const preferredIds =
     mode === "session"
-      ? ["5-hour-limit", "5h", "5-hour", "5 hour"]
-      : ["weekly-limit", "weekly", "5-hour-limit", "5h", "5-hour", "5 hour"];
+      ? ["5-hour-limit", "5-hours-of-usage-limit", "5h", "5-hour", "weekly-limit"]
+      : ["weekly-limit", "weekly", "5-hour-limit", "5-hours-of-usage-limit", "5h", "5-hour"];
   return getPrimaryMetric(provider.items, preferredIds);
 }
 

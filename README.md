@@ -22,7 +22,7 @@ macOS Gatekeeper の警告が出る場合:
 ## Features
 
 - **Menubar display** — remaining percentages (`C:81% / O:97%`) always visible in the macOS menu bar
-- **Color-coded status** — green for 80%+, yellow for 51-80%, red for 50% and below
+- **Color-coded status** — green above 80%, yellow above 50% through 80%, red at 50% and below
 - **Display mode toggle** — switch between "Weekly" and "Session" values in the menubar
 - **Claude tracking** — current session, all models, and Sonnet-only usage with reset timers (direct API)
 - **Codex tracking** — 5-hour and weekly limits, per-model breakdowns
