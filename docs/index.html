@@ -42,6 +42,8 @@
     a { color: var(--accent); text-decoration: none; }
     a:hover { color: var(--accent-strong); }
 
+    #signing { scroll-margin-top: 96px; }
+
     /* Layout */
     .container {
       max-width: 960px;
@@ -477,7 +479,7 @@
         </a>
       </div>
       <p class="hero-note">
-        Apple Silicon 向けダウンロード &mdash; 無料
+        Apple Silicon 向け・無料。<a href="#signing">v1.0.0 の署名・公証について</a>
       </p>
     </div>
   </section>
@@ -529,7 +531,7 @@
         <div class="feature-card">
           <div class="feature-icon">&#128274;</div>
           <h3>プライバシー重視</h3>
-          <p>テレメトリ・分析ゼロ。すべてローカル処理。データは外に出ない。</p>
+          <p>設定とログは Mac に保存し、使用量は各サービスに問い合わせて取得します。</p>
         </div>
       </div>
     </div>
@@ -548,13 +550,13 @@
         </div>
         <div class="step">
           <div class="step-number">2</div>
-          <h3>アプリを起動</h3>
-          <p>DMG を開いて Applications にドラッグ&ドロップ。それだけ。</p>
+          <h3>署名を確認</h3>
+          <p>アプリを「アプリケーション」に移し、<a href="#signing">署名と配布元</a>を確認します。安全性を確認できない場合は起動を中止してください。</p>
         </div>
         <div class="step">
           <div class="step-number">3</div>
           <h3>メニューバーを確認</h3>
-          <p>Cookie が自動インポートされ、使用量がすぐに表示される</p>
+          <p>起動すると Chrome の Cookie を取り込み、使用量を取得します。</p>
         </div>
       </div>
     </div>
@@ -571,12 +573,12 @@
           <p>はい。完全無料・オープンソース（MIT License）です。</p>
         </div>
         <div class="feature-card">
-          <h3>データはどこに保存されますか？</h3>
-          <p>すべてローカルに保存されます。外部サーバーへの送信は一切ありません。</p>
+          <h3>どのデータを保存し、どこに接続しますか？</h3>
+          <p>設定、ログイン情報、ログは Mac に保存します。使用量の取得には Chrome から取り込んだセッション Cookie を使い、既定で claude.ai と chatgpt.com に接続します。配布版は GitHub Releases にも接続して更新を確認します。</p>
         </div>
         <div class="feature-card">
-          <h3>Gatekeeper の警告が出ます</h3>
-          <p>システム設定 &gt; プライバシーとセキュリティ &gt;「このまま開く」をクリックしてください。</p>
+          <h3 id="signing">署名と公証の状況、Gatekeeper の警告について</h3>
+          <p>v1.0.0 は開発用署名で、公証は未確認です。警告が出た場合は起動を中止し、<a href="https://github.com/toukanno/ai-usage-bar#download">署名と配布元の確認手順</a>をご覧ください。</p>
         </div>
         <div class="feature-card">
           <h3>Intel Mac でも動きますか？</h3>
@@ -591,7 +593,7 @@
     <div class="container">
       <div class="cta-box">
         <h2>クォータ切れの前に、気づこう</h2>
-        <p>Apple Silicon向けに無料で配布しています。</p>
+        <p>Apple Silicon 向けの無料版です。<a href="#signing">初回起動前の確認事項</a>をご覧ください。</p>
         <a href="https://github.com/toukanno/ai-usage-bar/releases/latest" class="btn btn-primary">
           Download for macOS
         </a>

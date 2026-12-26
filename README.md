@@ -10,14 +10,32 @@ A macOS menubar app that tracks your [Claude](https://claude.ai) and [Codex](htt
 
 **[Download for macOS (Apple Silicon)](https://github.com/toukanno/ai-usage-bar/releases/latest)**
 
-> DMG を開いて Applications にドラッグ。それだけ。
+### Before opening the app
 
-### Initial launch
+The v1.0.0 app uses an Apple Development certificate. We have not confirmed notarization. If Gatekeeper warns that it cannot verify the developer or the app’s safety, stop and wait for a verified release. The commands below inspect the app without launching it.
 
-macOS Gatekeeper の警告が出る場合:
+### macOS の署名・公証と初回起動
 
-1. **システム設定** > **プライバシーとセキュリティ**
-2. 「"AI Usage Bar" は開発元を確認できないため…」の横にある **「このまま開く」** をクリック
+[公開版 v1.0.0](https://github.com/toukanno/ai-usage-bar/releases/tag/v1.0.0) の Apple Silicon 向け DMG と ZIP を確認しました。両方のアプリ本体は同じ実行ファイルです。
+
+| 配布物 | アプリの署名 | Apple の公証 |
+|---|---|---|
+| v1.0.0 の DMG・ZIP | 主実行ファイルの証明書は開発用の **Apple Development**。配布用の Developer ID Application 署名はありません。 | 公証済みであることを確認できていません。 |
+| Actions のテスト用 DMG | CI では署名証明書の自動検出を無効化しています。 | CI では公証用プロファイルを設定していません。 |
+
+この確認は配布ファイルの静的な調査に基づきます。別バージョンの署名や Mac 上での起動可否は、バージョンごとに確認してください。ビルド時の `scripts/notarize.js` は `APPLE_KEYCHAIN_PROFILE` が未設定なら公証をスキップします。
+
+**Gatekeeper が開発元や安全性について警告したら、起動を中止してください。** 配布元とバージョンを確認し、警告が解消しない場合は配布用署名・公証が確認された版をお待ちください。[Apple の案内](https://support.apple.com/ja-jp/102445) も参照してください。
+
+macOS のターミナルで、アプリを起動せずに確認できます。パスは配置先に合わせて変更してください。
+
+```bash
+app="/Applications/AI Usage Bar.app"
+# 署名の発行元、署名の整合性、Gatekeeper の判定を順に確認
+codesign -dv --verbose=4 "$app"
+codesign --verify --deep --strict --verbose=2 "$app"
+spctl --assess --type execute --verbose=4 "$app"
+```
 
 ## Features
 
@@ -31,13 +49,13 @@ macOS Gatekeeper の警告が出る場合:
 - **Auto-refresh** — configurable refresh interval (default: 5 minutes)
 - **Login at startup** — enables launch-at-login on macOS automatically
 - **Structured logs** — log output written to `~/Library/Logs/AI Usage Bar/ai-usage-bar.log`
-- **Privacy first** — zero telemetry, zero analytics. Everything stays local.
+- **Storage and network access** — Settings, session data and logs are stored on your Mac. The app uses imported session cookies to request usage data from Claude and ChatGPT. By default, it contacts `claude.ai` and `chatgpt.com`. Packaged builds also check GitHub Releases for updates.
 
 ## Getting Started
 
 1. Log in to Claude / Codex in Chrome
-2. Launch the app — Chrome cookies are imported automatically and data appears
-3. Your session persists across restarts
+2. Check the [release and signature](#download) before opening the app. Stop if Gatekeeper cannot verify the developer or the app’s safety.
+3. When you launch the app, it imports the Chrome sessions and refreshes usage. Your sessions persist across restarts.
 
 > **Tip:** If data doesn't show up, click the **Refresh** button in the popup. Press **Login** to open the provider login page in Chrome.
 
@@ -82,7 +100,7 @@ Available values: `debug`, `info`, `warn`, `error`.
 
 | Problem | Solution |
 |---------|----------|
-| Gatekeeper blocks app | System Settings > Privacy & Security > "Open Anyway" |
+| Gatekeeper blocks app | Stop. Check the release, signing identity and Gatekeeper assessment above. |
 | Data doesn't appear | Click **Refresh** in the popup. If still blank, click **Login** to re-authenticate in Chrome |
 | `Chrome cookie import failed` | Confirm Chrome is installed, logged in, and Keychain access for `Chrome Safe Storage` is allowed |
 | `Login required` keeps appearing | Open the provider in Chrome, complete the login, then click Refresh |
