@@ -4,10 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# Only superseded PR runs are cancelled. Main, tags, manual jobs remain independent.
+concurrency:
+  group: ${{ github.workflow }}-pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -17,19 +24,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-
       - uses: pnpm/action-setup@v6
         with:
           version: 10
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build
 
   package-macos:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Package and verify Apple Silicon DMG
     needs: test
     runs-on: macos-15
@@ -37,13 +47,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-
       - uses: pnpm/action-setup@v6
         with:
           version: 10
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
