@@ -56,11 +56,11 @@ spctl --assess --type execute --verbose=4 "$app"
 | Category | Technology |
 |----------|-----------|
 | Framework | [Electron](https://www.electronjs.org/) |
-| Language | TypeScript / JavaScript (Node.js) |
+| Language | JavaScript (Node.js) |
 | Package Manager | pnpm |
-| Build | electron-builder |
-| Platform | macOS (Apple Silicon & Intel) |
-| Data Sources | Claude API, Codex API (via Chrome cookies) |
+| Build | electron-vite (bundling), electron-builder (packaging) |
+| Platform | macOS (v1.0.0 download is Apple Silicon only; Intel can be built from source) |
+| Data Sources | claude.ai usage endpoints and the Codex usage page on chatgpt.com (signed in with imported Chrome cookies) |
 
 ## Getting Started
 
