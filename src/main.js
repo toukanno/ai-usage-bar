@@ -11,6 +11,7 @@ const {
   ipcMain,
   nativeImage,
   shell,
+  screen,
   session,
 } = require("electron");
 const {
@@ -95,7 +96,9 @@ function getSettingsPath() {
 }
 
 function sanitizeRefreshInterval(value) {
-  const parsed = Number(value);
+  const parsed = typeof value === "number" || (typeof value === "string" && value.trim())
+    ? Number(value)
+    : NaN;
   if (!Number.isFinite(parsed)) {
     return DEFAULT_SETTINGS.refreshIntervalMinutes;
   }
@@ -122,8 +125,21 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-  fs.mkdirSync(path.dirname(getSettingsPath()), { recursive: true });
-  fs.writeFileSync(getSettingsPath(), JSON.stringify(normalizeSettings(settings), null, 2));
+  const settingsPath = getSettingsPath();
+  const pendingPath = `${settingsPath}.${process.pid}.tmp`;
+  fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+  try {
+    fs.writeFileSync(pendingPath, JSON.stringify(settings, null, 2), { mode: 0o600 });
+    fs.renameSync(pendingPath, settingsPath);
+  } catch (error) {
+    try {
+      fs.rmSync(pendingPath, { force: true });
+    } catch (cleanupError) {
+      log("warn", "Could not remove an incomplete settings file", { code: cleanupError.code });
+    }
+    log("warn", "Could not save settings", { code: error.code });
+    throw error;
+  }
 }
 
 let cachedSettings = loadSettings();
@@ -134,11 +150,9 @@ function getSettings() {
 }
 
 function updateSettings(patch) {
-  cachedSettings = normalizeSettings({
-    ...cachedSettings,
-    ...patch,
-  });
-  saveSettings(cachedSettings);
+  const nextSettings = normalizeSettings({ ...cachedSettings, ...patch });
+  saveSettings(nextSettings);
+  cachedSettings = nextSettings;
   return getSettings();
 }
 
@@ -683,10 +697,14 @@ function createPopupWindow() {
 
 function getPopupPosition() {
   const trayBounds = tray.getBounds();
-  const windowBounds = popupWindow.getBounds();
-  const x = Math.round(trayBounds.x + trayBounds.width / 2 - windowBounds.width / 2);
-  const y = Math.round(trayBounds.y + trayBounds.height + 8);
-  return { x, y };
+  const { workArea } = screen.getDisplayMatching(trayBounds);
+  const width = Math.min(440, workArea.width);
+  const height = Math.min(760, workArea.height);
+  const centeredX = Math.round(trayBounds.x + trayBounds.width / 2 - width / 2);
+  const belowTray = Math.round(trayBounds.y + trayBounds.height + 8);
+  const x = Math.max(workArea.x, Math.min(centeredX, workArea.x + workArea.width - width));
+  const y = Math.max(workArea.y, Math.min(belowTray, workArea.y + workArea.height - height));
+  return { x, y, width, height };
 }
 
 function togglePopupWindow() {
@@ -699,8 +717,7 @@ function togglePopupWindow() {
     return;
   }
 
-  const { x, y } = getPopupPosition();
-  popupWindow.setPosition(x, y, false);
+  popupWindow.setBounds(getPopupPosition(), false);
   popupWindow.show();
   popupWindow.focus();
   refreshAll(false);
@@ -730,7 +747,7 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitForPageSnapshot(hiddenWindow) {
+async function waitForPageSnapshot(hiddenWindow, provider) {
   const startedAt = Date.now();
   let lastSnapshot = null;
 
@@ -743,8 +760,13 @@ async function waitForPageSnapshot(hiddenWindow) {
       })
     `);
 
-    if (lastSnapshot && lastSnapshot.text && lastSnapshot.text.trim()) {
-      return lastSnapshot;
+    if (lastSnapshot?.text?.trim()) {
+      try {
+        provider.parser(lastSnapshot.text);
+        return lastSnapshot;
+      } catch {
+        // Wait for usage cards to finish loading on the dashboard.
+      }
     }
 
     await delay(400);
@@ -793,12 +815,11 @@ async function collectUsage(provider) {
       throw error;
     }
 
-    const snapshot = await waitForPageSnapshot(hiddenWindow);
+    const snapshot = await waitForPageSnapshot(hiddenWindow, provider);
     log("debug", "Collected usage page snapshot", {
       providerId: provider.id,
       url: snapshot.url,
       title: snapshot.title,
-      textPreview: (snapshot.text || "").slice(0, 180),
     });
 
     if (looksLikeAuthPage(snapshot.text, snapshot.url)) {
@@ -1033,8 +1054,8 @@ ipcMain.handle("get-language", () => getLanguage());
 ipcMain.handle("get-supported-languages", () => SUPPORTED_LANGUAGES);
 ipcMain.handle("set-language", (_event, lang) => {
   if (!SUPPORTED_LANGUAGES.includes(lang)) return getLanguage();
-  setLanguage(lang);
   updateSettings({ language: lang });
+  setLanguage(lang);
   state.settings = getSettings();
   broadcastState();
   return lang;
@@ -1075,7 +1096,9 @@ app.whenReady().then(() => {
     autoUpdater.on("error", (err) => {
       log("error", "Auto-update error:", err.message);
     });
-    autoUpdater.checkForUpdatesAndNotify();
+    autoUpdater.checkForUpdatesAndNotify().catch((error) => {
+      log("warn", "Auto-update check failed", { error: error.message });
+    });
   }
 
   applyLaunchAtLoginSetting();

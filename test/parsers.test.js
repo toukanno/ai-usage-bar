@@ -114,3 +114,86 @@ test("getUsageTone applies requested thresholds", () => {
   assert.equal(getUsageTone(80), "warn");
   assert.equal(getUsageTone(50), "bad");
 });
+
+test("tray prefers account-wide limits when model-specific cards appear first", () => {
+  const items = parseCodexUsage(`
+    GPT-5.3-Codex-Spark Weekly limit
+    100% remaining
+    Weekly limit
+    38.5% remaining
+    GPT-5.3-Codex-Spark 5-hour limit
+    90% remaining
+    5-hour limit
+    57% remaining
+  `);
+  assert.equal(new Set(items.map((item) => item.id)).size, 4);
+  const state = { providers: { codex: { status: "loading", items } } };
+  assert.equal(formatTrayTitle(state), "C:-- / O:38.5%");
+  assert.equal(formatTrayTitle(state, "session"), "C:-- / O:57%");
+});
+
+test("Claude blocks do not borrow usage or reset times from the next block", () => {
+  const items = parseClaudeUsage(`
+    Current session
+    All models
+    Resets at 10:00
+    40% used
+  `);
+  assert.equal(items[0].remainingPercent, null);
+  assert.equal(items[0].resetText, null);
+  assert.equal(items[1].remainingPercent, 60);
+});
+
+test("usage URL matches trailing slashes and rejects sibling routes", () => {
+  const usage = "https://chatgpt.com/codex/settings/usage";
+  assert.equal(isExpectedUsageLocation(usage + "/?tab=limits", usage), true);
+  assert.equal(isExpectedUsageLocation(usage + "-history", usage), false);
+});
+
+test("out-of-range percentages are ignored", () => {
+  const items = parseCodexUsage(`
+    Weekly limit
+    101% remaining
+    5-hour limit
+    0% remaining
+  `);
+  assert.deepEqual(items.map((item) => item.remainingPercent), [0]);
+});
+
+test("Codex associates reset times with their own card regardless of position", () => {
+  const items = parseCodexUsage(`
+    Weekly limit
+    38% remaining
+    5-hour limit
+    Resets at 16:00
+    60% remaining
+  `);
+  assert.equal(items[0].resetText, null);
+  assert.equal(items[1].resetText, "Resets at 16:00");
+});
+
+test("Codex parses full-width digits and deduplicates equivalent labels", () => {
+  const items = parseCodexUsage(`
+    Weekly limit
+    ４０．５％ remaining
+    週あたりの使用制限
+    残り 25%
+  `);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].remainingPercent, 40.5);
+});
+
+test("Codex does not attribute credit balances to quota cards", () => {
+  const items = parseCodexUsage(`
+    Weekly limit
+    Credits
+    70% remaining
+    5-hour limit
+    60% remaining
+  `);
+  assert.deepEqual(items.map((item) => item.id), ["5-hour-limit"]);
+});
+
+test("Claude waits when usage headings appear before percentage data", () => {
+  assert.throws(() => parseClaudeUsage("Current session\nResets at 10:00"), /percentages/);
+});

@@ -4,27 +4,106 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only superseded PR runs are cancelled. Main, tags, manual jobs remain independent.
+concurrency:
+  group: ${{ github.workflow }}-pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
-    runs-on: macos-latest
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 20
 
       - uses: pnpm/action-setup@v6
         with:
           version: 10
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
-      - name: Run tests
-        run: pnpm test
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
 
-      - name: Build
-        run: pnpm build
+  package-macos:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    name: Package and verify Apple Silicon DMG
+    needs: test
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Package Apple Silicon DMG
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: pnpm exec electron-builder --mac dmg --arm64 --publish never -c.directories.output=release
+
+      - name: Verify disk image
+        run: hdiutil verify release/*-arm64.dmg
+
+      - name: Launch packaged app
+        shell: bash
+        run: |
+          smoke_dir="$(mktemp -d)"
+          mount_point="$smoke_dir/mount"
+          mkdir "$mount_point"
+          app_pid=""
+          cleanup() {
+            if [[ -n "$app_pid" ]]; then
+              kill "$app_pid" 2>/dev/null || true
+              wait "$app_pid" 2>/dev/null || true
+            fi
+            hdiutil detach "$mount_point" >/dev/null 2>&1 || true
+            rm -rf "$smoke_dir"
+          }
+          trap cleanup EXIT
+
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_point" release/*-arm64.dmg
+          ditto "$mount_point/AI Usage Bar.app" "$smoke_dir/AI Usage Bar.app"
+          "$smoke_dir/AI Usage Bar.app/Contents/MacOS/AI Usage Bar" \
+            --user-data-dir="$smoke_dir/profile" > "$smoke_dir/app.log" 2>&1 &
+          app_pid=$!
+          for attempt in {1..20}; do
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              break
+            fi
+            if grep -q "AI Usage Bar started" "$smoke_dir/app.log"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$smoke_dir/app.log"
+          exit 1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ai-usage-bar-macos-arm64
+          path: release/*-arm64.dmg
+          if-no-files-found: error
