@@ -24,6 +24,7 @@ const {
   isExpectedUsageLocation,
   looksLikeAuthPage,
   looksLikeChallengePage,
+  looksLikeUnsupportedPlan,
   parseClaudeUsage,
   parseCodexUsage,
   resolveProviderUrl,
@@ -952,6 +953,17 @@ async function collectUsage(provider) {
         pageUrl: snapshot.url,
       };
     } catch (parseError) {
+      if (looksLikeUnsupportedPlan(snapshot.text)) {
+        return {
+          status: "error",
+          items: [],
+          message: t("message.unsupportedPlan", { provider: provider.label }),
+          messageKey: "message.unsupportedPlan",
+          messageParams: { provider: provider.label },
+          retryable: false,
+          pageUrl: snapshot.url,
+        };
+      }
       return {
         status: "error",
         items: [],

@@ -48,3 +48,12 @@ test("refresh is expedited to just after the next reset (#114)", () => {
     5 * 60 * 1000 + 5000,
   );
 });
+
+test("manual clock change does not shift the absolute reset display (#119)", () => {
+  // 表示は絶対時刻 resetAt から毎回計算するため、時計変更の影響を受けない
+  const iso = "2026-12-31T00:30:00+09:00";
+  assert.equal(formatResetTime(iso, { timeZone: "Asia/Tokyo" }), "12/31 0:30");
+  // 時計を進めてリセットを過ぎた状態でも再取得間隔は通常どおり（ループしない）
+  const after = Date.parse("2026-12-31T01:00:00+09:00");
+  assert.equal(nextRefreshDelayMs(30 * 60 * 1000, [iso], after), 30 * 60 * 1000);
+});

@@ -83,6 +83,14 @@ function looksLikeChallengePage(text, url) {
   );
 }
 
+// 対象外プランの説明文があるのに枠が無い場合は、汎用パースエラーと
+// 区別して明示する (#98)。
+function looksLikeUnsupportedPlan(text) {
+  return /(プランには含まれ|対象外のプラン|プランをアップグレード|not included in your plan|upgrade (your )?plan|not available on your plan|access is not available)/i.test(
+    text || "",
+  );
+}
+
 function isExpectedUsageLocation(currentUrl, expectedUrl) {
   try {
     const current = new URL(currentUrl);
@@ -329,6 +337,7 @@ module.exports = {
   isExpectedUsageLocation,
   looksLikeAuthPage,
   looksLikeChallengePage,
+  looksLikeUnsupportedPlan,
   parseClaudeUsage,
   parseCodexUsage,
   resolveProviderUrl,
