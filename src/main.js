@@ -24,7 +24,7 @@ const {
   parseCodexUsage,
   resolveProviderUrl,
 } = require("./parsers");
-const { setLanguage, getLanguage, t, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } = require("./i18n");
+const { setLanguage, getLanguage, t, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE, resolveDefaultLanguage } = require("./i18n");
 const {
   createDefaultSettings,
   sanitizeRefreshInterval,
@@ -93,7 +93,24 @@ function getSettingsPath() {
   return path.join(app.getPath("userData"), "settings.json");
 }
 
-const SETTINGS_OPTIONS = { supportedLanguages: SUPPORTED_LANGUAGES, defaultLanguage: DEFAULT_LANGUAGE };
+// 保存済み言語が無い場合の既定はシステム言語から決める (#187)。
+// 保存済み言語がある場合は normalizeSettings がそちらを優先する (#189)。
+function detectSystemLanguage() {
+  try {
+    return (
+      (typeof app.getPreferredSystemLanguages === "function" &&
+        app.getPreferredSystemLanguages()[0]) ||
+      app.getLocale() ||
+      Intl.DateTimeFormat().resolvedOptions().locale
+    );
+  } catch {
+    return null;
+  }
+}
+const SETTINGS_OPTIONS = {
+  supportedLanguages: SUPPORTED_LANGUAGES,
+  defaultLanguage: resolveDefaultLanguage(detectSystemLanguage()),
+};
 
 function normalizeSettings(raw) {
   return normalizeSettingsWith(raw, SETTINGS_OPTIONS);
