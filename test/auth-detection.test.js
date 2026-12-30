@@ -20,7 +20,7 @@ test("CAPTCHA / additional verification is distinguished from login (#122)", () 
   assert.ok(locales.en["message.challengeRequired"] && locales.ja["message.challengeRequired"]);
   const main = fs.readFileSync(path.join(__dirname, "../src/main.js"), "utf8");
   assert.match(main, /looksLikeChallengePage\(snapshot\.text, snapshot\.url\)/);
-  assert.match(main, /Number\.isNaN\(date\.getTime\(\)\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../src/reset-time.js"), "utf8"), /Number\.isNaN\(date\.getTime\(\)\)/);
 });
 
 test("duplicate Sonnet headings do not duplicate or mix weekly frames (#80)", () => {
