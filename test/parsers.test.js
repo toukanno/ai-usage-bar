@@ -220,3 +220,84 @@ test("resolveProviderUrl keeps overrides inside the documented scope", () => {
     assert.equal(resolveProviderUrl(bad, fallback, ["claude.ai"]), fallback, bad);
   }
 });
+
+test("session and weekly frames are not swapped regardless of order (#79)", () => {
+  const items = parseClaudeUsage(`
+    All models
+    Resets Monday 9:00
+    80% used
+    Current session
+    Resets in 2 hours
+    10% used
+  `);
+  const state = { providers: { claude: { status: "ok", items } } };
+  assert.equal(formatTrayTitle(state), "C:20% / O:--");
+  assert.equal(formatTrayTitle(state, "session"), "C:90% / O:--");
+  const codex = parseCodexUsage(`
+    Weekly limit
+    30% remaining
+    5-hour limit
+    70% remaining
+  `);
+  const codexState = { providers: { codex: { status: "ok", items: codex } } };
+  assert.equal(formatTrayTitle(codexState), "C:-- / O:30%");
+  assert.equal(formatTrayTitle(codexState, "session"), "C:-- / O:70%");
+});
+
+test("100% used is 0% remaining and 0% used is 100% remaining (#81/#82)", () => {
+  const claude = parseClaudeUsage(`
+    Current session
+    100% used
+    All models
+    0% used
+  `);
+  assert.deepEqual(claude.map((i) => i.remainingPercent), [0, 100]);
+  const codex = parseCodexUsage(`
+    5-hour limit
+    0% remaining
+    Weekly limit
+    100% remaining
+  `);
+  assert.deepEqual(codex.map((i) => i.remainingPercent), [0, 100]);
+});
+
+test("decimal percentages round the same in tray and detail (#83)", () => {
+  const items = parseClaudeUsage("Current session\n61.44% used\nAll models\n61.45% used");
+  // remaining 38.56 -> 38.6 / 38.55 -> 38.6 (1桁丸めで一致)
+  const state = { providers: { claude: { status: "ok", items } } };
+  assert.equal(formatTrayTitle(state, "session"), "C:38.6% / O:--");
+  assert.equal(formatTrayTitle(state), "C:38.6% / O:--");
+});
+
+test("extra-usage and billing cards are not quota (#89)", () => {
+  const codex = parseCodexUsage(`
+    Weekly limit
+    40% remaining
+    Extra usage
+    90% remaining
+    追加使用量
+    80% remaining
+    Billing
+    70% remaining
+  `);
+  assert.deepEqual(codex.map((i) => i.id), ["weekly-limit"]);
+  const claude = parseClaudeUsage(`
+    All models
+    Resets Monday 9:00
+    Extra usage
+    50% used
+    Current session
+    20% used
+  `);
+  assert.equal(claude.find((i) => i.id === "weekly-all-models").remainingPercent, null);
+  assert.equal(claude.find((i) => i.id === "current-session").remainingPercent, 80);
+});
+
+test("Japanese and English dashboards parse the same frames (#94/#95)", () => {
+  const ja = parseClaudeUsage("現在のセッション\n10% 使用済み\nすべてのモデル\n30% 使用済み\nSonnetのみ\n5% 使用済み");
+  const en = parseClaudeUsage("Current session\n10% used\nAll models\n30% used\nSonnet only\n5% used");
+  assert.deepEqual(ja.map((i) => [i.id, i.remainingPercent]), en.map((i) => [i.id, i.remainingPercent]));
+  const codexJa = parseCodexUsage("5時間の使用制限\n90% 残り\n週あたりの使用制限\n60% 残り");
+  const codexEn = parseCodexUsage("5-hour limit\n90% remaining\nWeekly limit\n60% remaining");
+  assert.deepEqual(codexJa.map((i) => [i.id, i.remainingPercent]), codexEn.map((i) => [i.id, i.remainingPercent]));
+});
