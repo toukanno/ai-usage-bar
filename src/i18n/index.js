@@ -114,6 +114,16 @@ const DEFAULT_LANGUAGE = "ja";
 
 let currentLang = DEFAULT_LANGUAGE;
 
+// システム言語から既定言語を決める (#187): 日本語は ja、英語は en、
+// それ以外（対応外）は en。取得できない場合は従来どおり ja。
+function resolveDefaultLanguage(locale) {
+  const tag = Array.isArray(locale) ? locale[0] : locale;
+  if (typeof tag !== "string" || !tag.trim()) {
+    return DEFAULT_LANGUAGE;
+  }
+  return tag.trim().toLowerCase().startsWith("ja") ? "ja" : "en";
+}
+
 function setLanguage(lang) {
   if (SUPPORTED_LANGUAGES.includes(lang)) {
     currentLang = lang;
@@ -135,4 +145,4 @@ function t(key, params) {
   return text;
 }
 
-module.exports = { setLanguage, getLanguage, t, locales, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE };
+module.exports = { setLanguage, getLanguage, t, locales, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE, resolveDefaultLanguage };
