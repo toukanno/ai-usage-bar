@@ -24,7 +24,12 @@ const CODEX_IGNORED_TITLES = [
   /^(残高|balance)$/i,
   /^(リセット|reset)/i,
   /^(クレジット|credits)/i,
+  // 追加使用量・課金カードは契約クォータではない (#89)。
+  /追加使用量|追加利用量|extra usage|additional usage|overage|課金|billing|従量/i,
 ];
+
+// Claude側でも追加使用量ブロックの%を直前の枠へ借りない境界 (#89)。
+const CLAUDE_BLOCK_BOUNDARY = /追加使用量|追加利用量|extra usage|additional usage|overage|課金|billing|従量/i;
 
 const CODEX_LABEL_MAP = [
   { match: /5時間の使用制限|5[- ]hours?(?: of usage)?(?: limit)?/i, label: "5-hour limit" },
@@ -111,7 +116,8 @@ function parseClaudeUsage(text) {
       continue;
     }
 
-    const isNextBlock = (line) => CLAUDE_LABELS.some((entry) => entry.match.test(line));
+    const isNextBlock = (line) =>
+      CLAUDE_LABELS.some((entry) => entry.match.test(line)) || CLAUDE_BLOCK_BOUNDARY.test(line);
     const resetLine = findNearby(lines, index, looksLikeReset, 4, isNextBlock);
     const percentLine = findNearby(lines, index, (line) => parsePercent(line) !== null, 5, isNextBlock);
     const usedPercent = percentLine ? parsePercent(percentLine) : null;
