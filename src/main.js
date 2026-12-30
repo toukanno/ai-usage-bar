@@ -11,6 +11,7 @@ const {
   dialog,
   ipcMain,
   nativeImage,
+  powerMonitor,
   shell,
   screen,
   session,
@@ -1238,6 +1239,13 @@ app.whenReady().then(() => {
     trayMode: cachedSettings.trayMode,
     launchAtLogin: cachedSettings.launchAtLogin,
     logFilePath: getLogFilePath(),
+  });
+
+  // スリープ中はタイマーが止まるため、復帰直後に古い値を更新する (#144)。
+  // 二重実行は refreshAll の isRefreshing ガードで防がれる。
+  powerMonitor.on("resume", () => {
+    log("info", "System resumed; refreshing usage");
+    refreshAll(false);
   });
 
   refreshAll(false);
