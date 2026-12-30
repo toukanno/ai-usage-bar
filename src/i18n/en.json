@@ -43,5 +43,7 @@
   "interval.custom": "{{minutes}} min",
   "settingsError": "Settings could not be saved.",
   "menu.refreshNow": "Refresh now",
-  "menu.openLogFile": "Open log file"
+  "menu.openLogFile": "Open log file",
+  "label.resets": "Resets: {{time}}",
+  "label.percentUsed": "{{value}}% used"
 }

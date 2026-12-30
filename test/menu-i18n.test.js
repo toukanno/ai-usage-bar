@@ -38,3 +38,20 @@ test("web content is isolated from settings operations (#219)", () => {
   const hidden = prefs.find((b) => b.includes("partition:"));
   assert.ok(hidden && !/preload\s*:/.test(hidden), hidden);
 });
+
+test("reset and used-percent labels are translated (#185)", () => {
+  setLanguage("en");
+  assert.equal(t("label.resets", { time: "1/2 3:04" }), "Resets: 1/2 3:04");
+  assert.equal(t("label.percentUsed", { value: 42 }), "42% used");
+  setLanguage("ja");
+  assert.equal(t("label.resets", { time: "1/2 3:04" }), "リセット: 1/2 3:04");
+  assert.equal(t("label.percentUsed", { value: 42 }), "42% 使用済み");
+  assert.deepEqual(locales.en, enJson);
+  assert.deepEqual(locales.ja, jaJson);
+  const main = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
+  // API経路の項目もパーサ経路と同じ labelKey を持つ。
+  for (const key of ["label.currentSession", "label.allModels", "label.sonnetOnly"]) {
+    assert.ok(main.includes(`labelKey: "${key}"`), key);
+  }
+  assert.ok(!main.includes("Resets: ${"), "no hardcoded reset label");
+});

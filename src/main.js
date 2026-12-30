@@ -445,7 +445,7 @@ function formatResetTime(isoString) {
     const day = date.getDate();
     const hours = date.getHours();
     const minutes = String(date.getMinutes()).padStart(2, "0");
-    return `Resets: ${month}/${day} ${hours}:${minutes}`;
+    return t("label.resets", { time: `${month}/${day} ${hours}:${minutes}` });
   } catch {
     return null;
   }
@@ -492,33 +492,36 @@ async function collectClaudeUsageViaApi(provider) {
     if (usage.five_hour && typeof usage.five_hour.utilization === "number") {
       items.push({
         id: "current-session",
+        labelKey: "label.currentSession",
         label: "Current session",
         usedPercent: usage.five_hour.utilization,
         remainingPercent: Math.max(0, 100 - usage.five_hour.utilization),
         resetText: formatResetTime(usage.five_hour.resets_at),
-        detail: `${usage.five_hour.utilization}% used`,
+        detail: t("label.percentUsed", { value: usage.five_hour.utilization }),
       });
     }
 
     if (usage.seven_day && typeof usage.seven_day.utilization === "number") {
       items.push({
         id: "weekly-all-models",
+        labelKey: "label.allModels",
         label: "All models",
         usedPercent: usage.seven_day.utilization,
         remainingPercent: Math.max(0, 100 - usage.seven_day.utilization),
         resetText: formatResetTime(usage.seven_day.resets_at),
-        detail: `${usage.seven_day.utilization}% used`,
+        detail: t("label.percentUsed", { value: usage.seven_day.utilization }),
       });
     }
 
     if (usage.seven_day_sonnet && typeof usage.seven_day_sonnet.utilization === "number") {
       items.push({
         id: "weekly-sonnet",
+        labelKey: "label.sonnetOnly",
         label: "Sonnet only",
         usedPercent: usage.seven_day_sonnet.utilization,
         remainingPercent: Math.max(0, 100 - usage.seven_day_sonnet.utilization),
         resetText: formatResetTime(usage.seven_day_sonnet.resets_at),
-        detail: `${usage.seven_day_sonnet.utilization}% used`,
+        detail: t("label.percentUsed", { value: usage.seven_day_sonnet.utilization }),
       });
     }
 
