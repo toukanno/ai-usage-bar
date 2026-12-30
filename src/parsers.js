@@ -245,11 +245,21 @@ function getUsageTone(percent) {
   return "bad";
 }
 
+// 長い小数をそのまま出すとメニューバー・カードの幅を圧迫するため、
+// 表示は小数1桁まで（整数なら小数部なし）に丸める (#156)。
+function formatPercentValue(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return null;
+  }
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
 function formatTrayTitle(state, mode = "weekly") {
   const claudeRemaining = getProviderMetric(state, "claude", mode);
   const codexRemaining = getProviderMetric(state, "codex", mode);
 
-  const formatValue = (value) => (typeof value === "number" ? `${value}%` : "--");
+  const formatValue = (value) => (formatPercentValue(value) !== null ? `${formatPercentValue(value)}%` : "--");
   return `C:${formatValue(claudeRemaining)} / O:${formatValue(codexRemaining)}`;
 }
 
@@ -277,6 +287,7 @@ function resolveProviderUrl(override, fallback, allowedDomains) {
 }
 
 module.exports = {
+  formatPercentValue,
   formatTrayTitle,
   getProviderMetric,
   getUsageTone,

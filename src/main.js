@@ -17,6 +17,7 @@ const {
   session,
 } = require("electron");
 const {
+  formatPercentValue,
   formatTrayTitle,
   getProviderMetric,
   getUsageTone,
@@ -202,9 +203,9 @@ function renderTrayImage(currentState) {
         font-size="13"
         font-weight="600"
         letter-spacing="0.1">
-        <tspan fill="${claudeColor}">${escapeXml(`C:${typeof claudeValue === "number" ? `${claudeValue}%` : "--"}`)}</tspan>
+        <tspan fill="${claudeColor}">${escapeXml(`C:${typeof claudeValue === "number" ? `${formatPercentValue(claudeValue)}%` : "--"}`)}</tspan>
         <tspan dx="6" fill="#94a3b8">/</tspan>
-        <tspan dx="6" fill="${codexColor}">${escapeXml(`O:${typeof codexValue === "number" ? `${codexValue}%` : "--"}`)}</tspan>
+        <tspan dx="6" fill="${codexColor}">${escapeXml(`O:${typeof codexValue === "number" ? `${formatPercentValue(codexValue)}%` : "--"}`)}</tspan>
       </text>
     </svg>
   `;
