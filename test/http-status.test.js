@@ -42,5 +42,5 @@ test("new messages exist in every dictionary and main preserves them (#123/#124)
   const main = fs.readFileSync(path.join(__dirname, "../src/main.js"), "utf8");
   assert.match(main, /resultForHttpStatus\(provider, orgsResponse\.status\)/);
   assert.match(main, /resultForHttpStatus\(provider, usageResponse\.status\)/);
-  assert.match(main, /result\.retryable === false/);
+  assert.match(main, /shouldRetryResult/); // retryable=false の判定は retry-policy へ移設 (#139)
 });

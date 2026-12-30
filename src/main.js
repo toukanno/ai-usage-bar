@@ -45,6 +45,7 @@ const { buildClaudeUsageItems } = require("./claude-usage");
 const { formatResetTime: formatResetTimeWith, nextRefreshDelayMs } = require("./reset-time");
 const { selectCookieProfile } = require("./chrome-profile");
 const { classifyChromeEnv } = require("./chrome-env");
+const { shouldRetryResult, retryDelayMs } = require("./retry-policy");
 const { withTimeout, isTimeoutError } = require("./fetch-timeout");
 const { computePopupBounds } = require("./popup-position");
 const { autoUpdater } = require("electron-updater");
@@ -961,6 +962,19 @@ async function collectUsage(provider) {
       };
     }
 
+    if (!snapshot.text || !snapshot.text.trim()) {
+      // 読み込み途中の空本文はパーサ内部エラーにせず再試行対象にする (#134)。
+      return {
+        status: "error",
+        items: [],
+        message: t("message.emptyResponse", { provider: provider.label }),
+        messageKey: "message.emptyResponse",
+        messageParams: { provider: provider.label },
+        retryable: true,
+        pageUrl: snapshot.url,
+      };
+    }
+
     try {
       const items = provider.parser(snapshot.text);
       return {
@@ -1000,16 +1014,6 @@ async function collectUsage(provider) {
   }
 }
 
-function shouldRetryResult(result) {
-  if (!result) {
-    return true;
-  }
-  if (result.retryable === false) {
-    return false;
-  }
-  return result.status === "needs-auth" || result.status === "error";
-}
-
 function getProviderCollector(providerId) {
   return providerId === "claude" ? collectClaudeUsageViaApi : collectUsage;
 }
@@ -1028,7 +1032,7 @@ async function attemptProviderRefresh(providerId, provider) {
 
     if (attempt > 1) {
       await clearProviderCookies(session.fromPartition(provider.partition), provider.chromeDomains);
-      await delay(REFRESH_RETRY_DELAY_MS * (attempt - 1));
+      await delay(retryDelayMs(attempt, REFRESH_RETRY_DELAY_MS));
     }
 
     lastCookieResult = await importChromeCookies(provider);
