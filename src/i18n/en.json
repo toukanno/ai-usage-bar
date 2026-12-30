@@ -50,5 +50,10 @@
   "message.refreshFailedAttempts": "{{provider}} refresh failed after {{attempts}} attempts. See log for details.",
   "message.loginInChromeThenRefresh": "Log in to {{provider}} in Chrome, then refresh",
   "message.chromeAuthFailed": "Chrome session could not authenticate {{provider}}. Please log in again.",
-  "message.refreshFailed": "{{provider}} refresh failed"
+  "message.refreshFailed": "{{provider}} refresh failed",
+  "menu.checkForUpdates": "Check for updates...",
+  "update.available": "A new version ({{version}}) is available and will be downloaded.",
+  "update.upToDate": "You are up to date ({{version}}).",
+  "update.checkFailed": "Could not check for updates. {{message}}",
+  "update.devUnavailable": "Update checks are not available in development builds."
 }
