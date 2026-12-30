@@ -41,6 +41,7 @@ const { appendLogLine, ensureLogFile } = require("./logfile");
 const { resolveProviderItems, nextLastSuccessAt } = require("./provider-state");
 const { classifyHttpStatus } = require("./http-status");
 const { withTimeout, isTimeoutError } = require("./fetch-timeout");
+const { computePopupBounds } = require("./popup-position");
 const { autoUpdater } = require("electron-updater");
 
 const rendererUrl = process.env.ELECTRON_RENDERER_URL;
@@ -747,13 +748,15 @@ function createPopupWindow() {
 function getPopupPosition() {
   const trayBounds = tray.getBounds();
   const { workArea } = screen.getDisplayMatching(trayBounds);
-  const width = Math.min(440, workArea.width);
-  const height = Math.min(760, workArea.height);
-  const centeredX = Math.round(trayBounds.x + trayBounds.width / 2 - width / 2);
-  const belowTray = Math.round(trayBounds.y + trayBounds.height + 8);
-  const x = Math.max(workArea.x, Math.min(centeredX, workArea.x + workArea.width - width));
-  const y = Math.max(workArea.y, Math.min(belowTray, workArea.y + workArea.height - height));
-  return { x, y, width, height };
+  return computePopupBounds(trayBounds, workArea);
+}
+
+// 表示中にディスプレイが外れた・解像度が変わった場合も、
+// 見える位置へ置き直す (#163/#164)。
+function repositionPopupIfVisible() {
+  if (popupWindow && !popupWindow.isDestroyed() && popupWindow.isVisible()) {
+    popupWindow.setBounds(getPopupPosition(), false);
+  }
 }
 
 function togglePopupWindow() {
@@ -1287,6 +1290,8 @@ app.whenReady().then(() => {
   applyLaunchAtLoginSetting();
   createPopupWindow();
   createTray();
+  screen.on("display-removed", repositionPopupIfVisible);
+  screen.on("display-metrics-changed", repositionPopupIfVisible);
 
   if (isDev) {
     popupWindow.center();
