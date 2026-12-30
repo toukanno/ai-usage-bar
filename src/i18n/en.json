@@ -66,5 +66,6 @@
   "message.chromeNoProfile": "No regular Chrome profile was found. Launch Chrome once to finish setup, log in to {{provider}}, then refresh.",
   "message.pythonMissing": "python3 was not found, so Chrome cookies cannot be read. Install the Xcode Command Line Tools (xcode-select --install), then refresh.",
   "message.chromeLocked": "Chrome cookie database is locked. Wait a moment or restart Chrome, then refresh.",
-  "message.emptyResponse": "{{provider}} returned an empty page while loading. It will be retried automatically."
+  "message.emptyResponse": "{{provider}} returned an empty page while loading. It will be retried automatically.",
+  "a11y.settingsSaved": "Settings saved."
 }
