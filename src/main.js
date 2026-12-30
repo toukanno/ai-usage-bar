@@ -23,6 +23,7 @@ const {
   getUsageTone,
   isExpectedUsageLocation,
   looksLikeAuthPage,
+  looksLikeChallengePage,
   parseClaudeUsage,
   parseCodexUsage,
   resolveProviderUrl,
@@ -459,6 +460,9 @@ function formatResetTime(isoString) {
 
   try {
     const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) {
+      return null;
+    }
     const month = date.getMonth() + 1;
     const day = date.getDate();
     const hours = date.getHours();
@@ -945,6 +949,18 @@ async function collectUsage(provider) {
       url: snapshot.url,
       title: snapshot.title,
     });
+
+    if (looksLikeChallengePage(snapshot.text, snapshot.url)) {
+      return {
+        status: "needs-auth",
+        items: [],
+        message: t("message.challengeRequired", { provider: provider.label }),
+        messageKey: "message.challengeRequired",
+        messageParams: { provider: provider.label },
+        retryable: false,
+        pageUrl: snapshot.url,
+      };
+    }
 
     if (looksLikeAuthPage(snapshot.text, snapshot.url)) {
       return {
