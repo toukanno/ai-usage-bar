@@ -241,8 +241,9 @@ function getPrimaryMetric(items, preferredIds) {
     }
   }
 
-  const fallback = items.find((item) => typeof item.remainingPercent === "number");
-  return fallback ? fallback.remainingPercent : null;
+  // モデル固有枠しか無いときにそれをアカウント全体の値として
+  // メニューバーへ出さない (#92)。カード側にはそのまま表示される。
+  return null;
 }
 
 function getProviderMetric(state, providerId, mode = "weekly") {

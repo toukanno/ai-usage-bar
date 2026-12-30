@@ -40,6 +40,7 @@ const { serializeMeta } = require("./redact");
 const { appendLogLine, ensureLogFile } = require("./logfile");
 const { resolveProviderItems, nextLastSuccessAt } = require("./provider-state");
 const { classifyHttpStatus } = require("./http-status");
+const { buildClaudeUsageItems } = require("./claude-usage");
 const { withTimeout, isTimeoutError } = require("./fetch-timeout");
 const { computePopupBounds } = require("./popup-position");
 const { autoUpdater } = require("electron-updater");
@@ -531,56 +532,24 @@ async function collectClaudeUsageViaApi(provider) {
     }
 
     const usage = await withTimeout(usageResponse.json(), API_FETCH_TIMEOUT_MS);
-    const items = [];
+    const items = buildClaudeUsageItems(usage, {
+      formatResetTime,
+      formatPercentUsed: (value) => t("label.percentUsed", { value }),
+    });
 
-    if (usage.five_hour && typeof usage.five_hour.utilization === "number") {
-      items.push({
-        id: "current-session",
-        labelKey: "label.currentSession",
-        label: "Current session",
-        usedPercent: usage.five_hour.utilization,
-        remainingPercent: Math.max(0, 100 - usage.five_hour.utilization),
-        resetText: formatResetTime(usage.five_hour.resets_at),
-        resetAt: usage.five_hour.resets_at || null,
-        detail: t("label.percentUsed", { value: usage.five_hour.utilization }),
-        detailKey: "label.percentUsed",
-        detailParams: { value: usage.five_hour.utilization },
-      });
+    if (!items.length) {
+      // 既知の枠が無いプランは汎用エラーではなく明示し、
+      // Cookie消去を伴う再試行もしない (#87)。
+      return {
+        status: "error",
+        items: [],
+        message: t("message.unsupportedPlan", { provider: provider.label }),
+        messageKey: "message.unsupportedPlan",
+        messageParams: { provider: provider.label },
+        retryable: false,
+      };
     }
-
-    if (usage.seven_day && typeof usage.seven_day.utilization === "number") {
-      items.push({
-        id: "weekly-all-models",
-        labelKey: "label.allModels",
-        label: "All models",
-        usedPercent: usage.seven_day.utilization,
-        remainingPercent: Math.max(0, 100 - usage.seven_day.utilization),
-        resetText: formatResetTime(usage.seven_day.resets_at),
-        resetAt: usage.seven_day.resets_at || null,
-        detail: t("label.percentUsed", { value: usage.seven_day.utilization }),
-        detailKey: "label.percentUsed",
-        detailParams: { value: usage.seven_day.utilization },
-      });
-    }
-
-    if (usage.seven_day_sonnet && typeof usage.seven_day_sonnet.utilization === "number") {
-      items.push({
-        id: "weekly-sonnet",
-        labelKey: "label.sonnetOnly",
-        label: "Sonnet only",
-        usedPercent: usage.seven_day_sonnet.utilization,
-        remainingPercent: Math.max(0, 100 - usage.seven_day_sonnet.utilization),
-        resetText: formatResetTime(usage.seven_day_sonnet.resets_at),
-        resetAt: usage.seven_day_sonnet.resets_at || null,
-        detail: t("label.percentUsed", { value: usage.seven_day_sonnet.utilization }),
-        detailKey: "label.percentUsed",
-        detailParams: { value: usage.seven_day_sonnet.utilization },
-      });
-    }
-
-    return items.length
-      ? { status: "ok", items, message: t("message.updated", { provider: provider.label }), messageKey: "message.updated", messageParams: { provider: provider.label } }
-      : null;
+    return { status: "ok", items, message: t("message.updated", { provider: provider.label }), messageKey: "message.updated", messageParams: { provider: provider.label } };
   } catch (error) {
     log("warn", "Claude usage collection failed", {
       providerId: provider.id,
