@@ -197,3 +197,26 @@ test("Codex does not attribute credit balances to quota cards", () => {
 test("Claude waits when usage headings appear before percentage data", () => {
   assert.throws(() => parseClaudeUsage("Current session\nResets at 10:00"), /percentages/);
 });
+
+const { resolveProviderUrl } = require("../src/parsers");
+
+test("resolveProviderUrl keeps overrides inside the documented scope", () => {
+  const fallback = "https://claude.ai/settings/usage";
+  assert.equal(resolveProviderUrl(undefined, fallback, ["claude.ai"]), fallback);
+  assert.equal(resolveProviderUrl("", fallback, ["claude.ai"]), fallback);
+  assert.equal(
+    resolveProviderUrl("https://www.claude.ai/settings/usage", fallback, ["claude.ai"]),
+    "https://www.claude.ai/settings/usage"
+  );
+  // Out of scope: other hosts, look-alike hosts, non-https, garbage.
+  for (const bad of [
+    "https://example.com/settings/usage",
+    "https://claude.ai.example.com/settings/usage",
+    "https://evilclaude.ai/settings/usage",
+    "http://claude.ai/settings/usage",
+    "file:///etc/passwd",
+    "not a url",
+  ]) {
+    assert.equal(resolveProviderUrl(bad, fallback, ["claude.ai"]), fallback, bad);
+  }
+});

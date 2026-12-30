@@ -22,6 +22,7 @@ const {
   looksLikeAuthPage,
   parseClaudeUsage,
   parseCodexUsage,
+  resolveProviderUrl,
 } = require("./parsers");
 const { setLanguage, getLanguage, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } = require("./i18n");
 const { autoUpdater } = require("electron-updater");
@@ -559,7 +560,11 @@ const PROVIDERS = {
   claude: {
     id: "claude",
     label: "Claude",
-    url: process.env.USAGE_MONITOR_CLAUDE_URL || "https://claude.ai/settings/usage",
+    url: resolveProviderUrl(
+      process.env.USAGE_MONITOR_CLAUDE_URL,
+      "https://claude.ai/settings/usage",
+      ["claude.ai"]
+    ),
     partition: "persist:usage-claude",
     chromeDomains: ["claude.ai", "www.claude.ai"],
     parser: parseClaudeUsage,
@@ -567,7 +572,11 @@ const PROVIDERS = {
   codex: {
     id: "codex",
     label: "Codex",
-    url: process.env.USAGE_MONITOR_CODEX_URL || "https://chatgpt.com/codex/settings/usage",
+    url: resolveProviderUrl(
+      process.env.USAGE_MONITOR_CODEX_URL,
+      "https://chatgpt.com/codex/settings/usage",
+      ["chatgpt.com", "openai.com"]
+    ),
     partition: "persist:usage-codex",
     chromeDomains: ["chatgpt.com", "chat.openai.com", "auth.openai.com", "openai.com"],
     parser: parseCodexUsage,

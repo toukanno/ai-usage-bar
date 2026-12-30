@@ -253,6 +253,29 @@ function formatTrayTitle(state, mode = "weekly") {
   return `C:${formatValue(claudeRemaining)} / O:${formatValue(codexRemaining)}`;
 }
 
+/**
+ * Env overrides for provider URLs must stay inside the documented scope:
+ * https only, and the host must be one of the provider's known domains
+ * (or a subdomain). Anything else falls back to the default URL, so a
+ * stray environment variable cannot send the session or the browser
+ * to an unrelated site.
+ */
+function resolveProviderUrl(override, fallback, allowedDomains) {
+  if (!override) return fallback;
+  let parsed;
+  try {
+    parsed = new URL(override);
+  } catch {
+    return fallback;
+  }
+  if (parsed.protocol !== "https:") return fallback;
+  const host = parsed.hostname.toLowerCase();
+  const allowed = (allowedDomains || []).some(
+    (domain) => host === domain || host.endsWith(`.${domain}`)
+  );
+  return allowed ? parsed.toString() : fallback;
+}
+
 module.exports = {
   formatTrayTitle,
   getProviderMetric,
@@ -261,4 +284,5 @@ module.exports = {
   looksLikeAuthPage,
   parseClaudeUsage,
   parseCodexUsage,
+  resolveProviderUrl,
 };
