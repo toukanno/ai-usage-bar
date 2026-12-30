@@ -73,19 +73,32 @@ function getPercentToneClass(percent) {
 
 function renderUsageItem(item) {
   const fragment = itemTemplate.content.cloneNode(true);
-  fragment.querySelector(".usage-label").textContent = item.labelKey ? t(item.labelKey) : item.label;
+  const labelText = item.labelKey ? t(item.labelKey) : item.label;
+  fragment.querySelector(".usage-label").textContent = labelText;
   const percentNode = fragment.querySelector(".usage-percent");
-  percentNode.textContent = typeof item.remainingPercent === "number"
+  const percentText = typeof item.remainingPercent === "number"
     ? t("percentLeft", { value: item.remainingPercent })
     : t("percentNA");
+  percentNode.textContent = percentText;
   const percentToneClass = getPercentToneClass(item.remainingPercent);
   if (percentToneClass) {
     percentNode.classList.add(percentToneClass);
   }
   fragment.querySelector(".usage-reset").textContent = item.resetText || item.detail || "";
   const fill = fragment.querySelector(".progress-fill");
-  fill.style.width =
-    typeof item.remainingPercent === "number" ? `${item.remainingPercent}%` : "0%";
+  const clampedPercent = typeof item.remainingPercent === "number"
+    ? Math.min(100, Math.max(0, item.remainingPercent))
+    : null;
+  fill.style.width = clampedPercent === null ? "0%" : `${clampedPercent}%`;
+  const track = fragment.querySelector(".progress-track");
+  track.setAttribute("aria-label", `${labelText}: ${percentText}`);
+  if (clampedPercent === null) {
+    track.removeAttribute("aria-valuenow");
+    track.setAttribute("aria-valuetext", percentText);
+  } else {
+    track.removeAttribute("aria-valuetext");
+    track.setAttribute("aria-valuenow", String(Math.round(clampedPercent)));
+  }
   const colorClass = getProgressColorClass(item.remainingPercent);
   if (colorClass) fill.classList.add(colorClass);
   return fragment;
@@ -117,11 +130,11 @@ function renderProvider(providerId, provider) {
     empty.className = "empty-state";
     if (provider.status === "needs-auth") {
       empty.innerHTML =
-        '<svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+        '<svg aria-hidden="true" focusable="false" class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
         + `<span>${t("empty.needsAuth")}</span>`;
     } else {
       empty.innerHTML =
-        '<svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="4" height="9"/><rect x="10" y="7" width="4" height="14"/><rect x="17" y="3" width="4" height="18"/></svg>'
+        '<svg aria-hidden="true" focusable="false" class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="4" height="9"/><rect x="10" y="7" width="4" height="14"/><rect x="17" y="3" width="4" height="18"/></svg>'
         + `<span>${t("empty.noData")}</span>`;
     }
     itemList.appendChild(empty);
