@@ -31,6 +31,7 @@ const {
   normalizeSettings: normalizeSettingsWith,
   loadSettingsFromFile,
 } = require("./settings");
+const { serializeMeta } = require("./redact");
 const { autoUpdater } = require("electron-updater");
 
 const rendererUrl = process.env.ELECTRON_RENDERER_URL;
@@ -68,20 +69,6 @@ function shouldLog(level) {
   const normalizedLevel = LOG_LEVEL_ORDER[level] ? level : "info";
   const currentLevel = LOG_LEVEL_ORDER[LOG_LEVEL] ? LOG_LEVEL : "info";
   return LOG_LEVEL_ORDER[normalizedLevel] >= LOG_LEVEL_ORDER[currentLevel];
-}
-
-function serializeMeta(meta) {
-  if (!meta) {
-    return "";
-  }
-  if (meta instanceof Error) {
-    return ` ${JSON.stringify({ message: meta.message, stack: meta.stack })}`;
-  }
-  try {
-    return ` ${JSON.stringify(meta)}`;
-  } catch {
-    return ` ${String(meta)}`;
-  }
 }
 
 function log(level, message, meta) {
