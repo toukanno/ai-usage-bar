@@ -40,7 +40,17 @@ const en = {
   "menu.refreshNow": "Refresh now",
   "menu.openLogFile": "Open log file",
   "label.resets": "Resets: {{time}}",
-  "label.percentUsed": "{{value}}% used"
+  "label.percentUsed": "{{value}}% used",
+  "message.needsLogin": "{{provider}} needs login",
+  "message.updated": "{{provider}} updated",
+  "message.notLoadedYet": "Not loaded yet",
+  "message.redirected": "{{provider}} redirected to {{url}}",
+  "message.refreshingManual": "Refreshing...",
+  "message.refreshingAuto": "Auto refreshing...",
+  "message.refreshFailedAttempts": "{{provider}} refresh failed after {{attempts}} attempts. See log for details.",
+  "message.loginInChromeThenRefresh": "Log in to {{provider}} in Chrome, then refresh",
+  "message.chromeAuthFailed": "Chrome session could not authenticate {{provider}}. Please log in again.",
+  "message.refreshFailed": "{{provider}} refresh failed"
 };
 
 const ja = {
@@ -85,7 +95,17 @@ const ja = {
   "menu.refreshNow": "\u4eca\u3059\u3050\u66f4\u65b0",
   "menu.openLogFile": "\u30ed\u30b0\u30d5\u30a1\u30a4\u30eb\u3092\u958b\u304f",
   "label.resets": "\u30ea\u30bb\u30c3\u30c8: {{time}}",
-  "label.percentUsed": "{{value}}% \u4f7f\u7528\u6e08\u307f"
+  "label.percentUsed": "{{value}}% \u4f7f\u7528\u6e08\u307f",
+  "message.needsLogin": "{{provider}} のログインが必要です",
+  "message.updated": "{{provider}} を更新しました",
+  "message.notLoadedYet": "まだ読み込まれていません",
+  "message.redirected": "{{provider}} が {{url}} へリダイレクトしました",
+  "message.refreshingManual": "更新中...",
+  "message.refreshingAuto": "自動更新中...",
+  "message.refreshFailedAttempts": "{{provider}} の更新に {{attempts}} 回失敗しました。詳細はログを確認してください。",
+  "message.loginInChromeThenRefresh": "Chrome で {{provider}} にログインしてから更新してください",
+  "message.chromeAuthFailed": "Chrome のセッションで {{provider}} を認証できませんでした。再度ログインしてください。",
+  "message.refreshFailed": "{{provider}} の更新に失敗しました"
 };
 
 const locales = { en, ja };

@@ -55,3 +55,27 @@ test("reset and used-percent labels are translated (#185)", () => {
   }
   assert.ok(!main.includes("Resets: ${"), "no hardcoded reset label");
 });
+
+test("provider messages follow the selected language (#182/#183/#188)", () => {
+  setLanguage("ja");
+  assert.equal(t("message.refreshingManual"), "更新中...");
+  assert.equal(t("message.needsLogin", { provider: "Claude" }), "Claude のログインが必要です");
+  assert.equal(t("message.chromeAuthFailed", { provider: "Codex" }),
+    "Chrome のセッションで Codex を認証できませんでした。再度ログインしてください。");
+  setLanguage("en");
+  assert.equal(t("message.refreshingManual"), "Refreshing...");
+  assert.equal(t("message.needsLogin", { provider: "Claude" }), "Claude needs login");
+  assert.deepEqual(locales.en, enJson);
+  assert.deepEqual(locales.ja, jaJson);
+  const main = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
+  assert.ok(!main.includes("needs login`"), "no hardcoded needs-login message");
+  assert.ok(!main.includes('"Refreshing..."'), "no hardcoded refreshing message");
+  assert.ok(main.includes('messageKey: "message.needsLogin"'));
+  assert.ok(main.includes("resetAt: usage.five_hour.resets_at"));
+  const renderer = fs.readFileSync(
+    path.join(__dirname, "..", "src", "renderer", "renderer.js"), "utf8");
+  // 言語切替・ポップアップ再表示時に、生成済み文言ではなくキーから描画する。
+  assert.ok(renderer.includes("provider.messageKey ? t(provider.messageKey"));
+  assert.ok(renderer.includes("state.settings?.language"));
+  assert.ok(renderer.includes('t("label.resets", { time })'));
+});

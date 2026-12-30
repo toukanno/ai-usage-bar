@@ -71,6 +71,14 @@ function getPercentToneClass(percent) {
   return "usage-percent--bad";
 }
 
+function formatResetText(item) {
+  if (!item.resetAt) return item.resetText || "";
+  const date = new Date(item.resetAt);
+  if (Number.isNaN(date.getTime())) return item.resetText || "";
+  const time = `${date.getMonth() + 1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return t("label.resets", { time });
+}
+
 function renderUsageItem(item) {
   const fragment = itemTemplate.content.cloneNode(true);
   const labelText = item.labelKey ? t(item.labelKey) : item.label;
@@ -84,7 +92,8 @@ function renderUsageItem(item) {
   if (percentToneClass) {
     percentNode.classList.add(percentToneClass);
   }
-  fragment.querySelector(".usage-reset").textContent = item.resetText || item.detail || "";
+  fragment.querySelector(".usage-reset").textContent =
+    formatResetText(item) || (item.detailKey ? t(item.detailKey, item.detailParams) : item.detail) || "";
   const fill = fragment.querySelector(".progress-fill");
   const clampedPercent = typeof item.remainingPercent === "number"
     ? Math.min(100, Math.max(0, item.remainingPercent))
@@ -111,7 +120,8 @@ function renderProvider(providerId, provider) {
   fragment.querySelector(".provider-name").textContent =
     providerId === "claude" ? "Claude" : "Codex";
   fragment.querySelector(".provider-status").textContent = formatStatus(provider.status);
-  fragment.querySelector(".provider-message").textContent = provider.message || "";
+  fragment.querySelector(".provider-message").textContent =
+    (provider.messageKey ? t(provider.messageKey, provider.messageParams) : provider.message) || "";
 
   const itemList = fragment.querySelector(".item-list");
   if (provider.items.length) {
@@ -160,6 +170,11 @@ function renderProvider(providerId, provider) {
 }
 
 function render(state) {
+  if (state.settings?.language && state.settings.language !== currentLang) {
+    currentLang = state.settings.language;
+    languageSelect.value = currentLang;
+    applyI18n();
+  }
   // Keep skeleton visible until we have real provider data
   const hasAnyData = Object.values(state.providers).some(
     (p) => p.status !== "idle" && p.status !== "loading",
