@@ -10,6 +10,8 @@ A macOS menubar app that tracks your [Claude](https://claude.ai) and [Codex](htt
 
 **[Download for macOS (Apple Silicon)](https://github.com/toukanno/ai-usage-bar/releases/latest)**
 
+First time installing? Read [Before opening the app](#before-opening-the-app) and [Getting Started](#getting-started) before opening the downloaded app. / 初めての方は、ダウンロード後に開く前に[初回起動の確認](#macos-の署名公証と初回起動)をご覧ください。
+
 ### Before opening the app
 
 The v1.0.0 app uses an Apple Development certificate. We have not confirmed notarization. If Gatekeeper warns that it cannot verify the developer or the app’s safety, stop and wait for a verified release. The commands below inspect the app without launching it.
