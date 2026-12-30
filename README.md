@@ -59,7 +59,7 @@ spctl --assess --type execute --verbose=4 "$app"
 | Language | JavaScript (Node.js) |
 | Package Manager | pnpm |
 | Build | electron-vite (bundling), electron-builder (packaging) |
-| Platform | macOS (v1.0.0 download is Apple Silicon only; Intel can be built from source) |
+| Platform | macOS 13 (Ventura) or later (v1.0.0 download is Apple Silicon only; Intel can be built from source) |
 | Data Sources | claude.ai usage endpoints and the Codex usage page on chatgpt.com (signed in with imported Chrome cookies) |
 
 ## Getting Started
@@ -83,7 +83,7 @@ If `pnpm` is already on your `PATH`, you can replace `npx pnpm` with `pnpm`.
 
 ### Requirements
 
-- macOS (Apple Silicon or Intel)
+- macOS 13 (Ventura) or later (Apple Silicon or Intel)
 - Node.js 20+
 - Google Chrome installed and already logged in to Claude / Codex
 

@@ -46,7 +46,8 @@
       "target": [
         "dmg",
         "zip"
-      ]
+      ],
+      "minimumSystemVersion": "13.0"
     },
     "publish": [
       {
