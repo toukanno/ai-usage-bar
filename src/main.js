@@ -42,6 +42,7 @@ const { resolveProviderItems, nextLastSuccessAt } = require("./provider-state");
 const { classifyHttpStatus } = require("./http-status");
 const { buildClaudeUsageItems } = require("./claude-usage");
 const { formatResetTime: formatResetTimeWith, nextRefreshDelayMs } = require("./reset-time");
+const { selectCookieProfile } = require("./chrome-profile");
 const { withTimeout, isTimeoutError } = require("./fetch-timeout");
 const { computePopupBounds } = require("./popup-position");
 const { autoUpdater } = require("electron-updater");
@@ -399,8 +400,7 @@ async function importChromeCookies(provider, options = {}) {
       }
     }
 
-    matches.sort((left, right) => right.cookies.length - left.cookies.length);
-    const best = matches[0];
+    const best = selectCookieProfile(matches);
     if (!best) {
       log("warn", "No Chrome cookies matched provider domains", {
         providerId: provider.id,
