@@ -50,7 +50,12 @@ const en = {
   "message.refreshFailedAttempts": "{{provider}} refresh failed after {{attempts}} attempts. See log for details.",
   "message.loginInChromeThenRefresh": "Log in to {{provider}} in Chrome, then refresh",
   "message.chromeAuthFailed": "Chrome session could not authenticate {{provider}}. Please log in again.",
-  "message.refreshFailed": "{{provider}} refresh failed"
+  "message.refreshFailed": "{{provider}} refresh failed",
+  "menu.checkForUpdates": "Check for updates...",
+  "update.available": "A new version ({{version}}) is available and will be downloaded.",
+  "update.upToDate": "You are up to date ({{version}}).",
+  "update.checkFailed": "Could not check for updates. {{message}}",
+  "update.devUnavailable": "Update checks are not available in development builds."
 };
 
 const ja = {
@@ -105,7 +110,12 @@ const ja = {
   "message.refreshFailedAttempts": "{{provider}} の更新に {{attempts}} 回失敗しました。詳細はログを確認してください。",
   "message.loginInChromeThenRefresh": "Chrome で {{provider}} にログインしてから更新してください",
   "message.chromeAuthFailed": "Chrome のセッションで {{provider}} を認証できませんでした。再度ログインしてください。",
-  "message.refreshFailed": "{{provider}} の更新に失敗しました"
+  "message.refreshFailed": "{{provider}} の更新に失敗しました",
+  "menu.checkForUpdates": "アップデートを確認...",
+  "update.available": "新しいバージョン ({{version}}) があります。ダウンロードします。",
+  "update.upToDate": "最新バージョンです ({{version}})。",
+  "update.checkFailed": "アップデートを確認できませんでした。{{message}}",
+  "update.devUnavailable": "開発ビルドではアップデート確認はできません。"
 };
 
 const locales = { en, ja };

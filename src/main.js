@@ -8,6 +8,7 @@ const {
   BrowserWindow,
   Menu,
   Tray,
+  dialog,
   ipcMain,
   nativeImage,
   shell,
@@ -748,6 +749,48 @@ function togglePopupWindow() {
   refreshAll(false);
 }
 
+let isCheckingForUpdates = false;
+
+// 更新の有無を手動で確認できる導線 (#201)。起動時チェックとは別に、
+// トレイメニューからいつでも確認でき、結果をダイアログで返す。
+async function checkForUpdatesManually() {
+  if (isCheckingForUpdates) {
+    return;
+  }
+  if (isDev) {
+    await dialog.showMessageBox({
+      type: "info",
+      message: t("update.devUnavailable"),
+      buttons: ["OK"],
+    });
+    return;
+  }
+  isCheckingForUpdates = true;
+  try {
+    const result = await autoUpdater.checkForUpdates();
+    const version = result && result.updateInfo ? result.updateInfo.version : null;
+    const isAvailable =
+      result && (result.isUpdateAvailable === true ||
+        (version && version !== app.getVersion()));
+    await dialog.showMessageBox({
+      type: "info",
+      message: isAvailable
+        ? t("update.available", { version })
+        : t("update.upToDate", { version: app.getVersion() }),
+      buttons: ["OK"],
+    });
+  } catch (error) {
+    log("warn", "Manual update check failed", { error: error.message });
+    await dialog.showMessageBox({
+      type: "warning",
+      message: t("update.checkFailed", { message: error.message || "" }),
+      buttons: ["OK"],
+    });
+  } finally {
+    isCheckingForUpdates = false;
+  }
+}
+
 function buildContextMenu() {
   return Menu.buildFromTemplate([
     {
@@ -767,6 +810,10 @@ function buildContextMenu() {
           log("warn", "Could not open log file", { error: error.message });
         }
       },
+    },
+    {
+      label: t("menu.checkForUpdates"),
+      click: () => checkForUpdatesManually(),
     },
     {
       label: t("quit"),
