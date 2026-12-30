@@ -46,6 +46,13 @@ if (customUserDataDir) {
   app.setPath("userData", customUserDataDir);
 }
 
+// 二重起動防止: ロックは userData 単位のため、カスタム userData 設定後に取得する。
+// 取得できない2つ目のプロセスは終了し、先行プロセスが second-instance で前面化する。
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
+
 function getLogFilePath() {
   try {
     const logsDir = app.getPath("logs");
@@ -1074,6 +1081,9 @@ ipcMain.handle("quit-app", () => {
 });
 
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) {
+    return;
+  }
   app.setName("AI Usage Bar");
   if (!isDev && app.dock && typeof app.dock.hide === "function") {
     app.dock.hide();
@@ -1129,6 +1139,21 @@ app.whenReady().then(() => {
   });
 
   refreshAll(false);
+});
+
+app.on("second-instance", () => {
+  if (!popupWindow || popupWindow.isDestroyed()) {
+    if (app.isReady()) {
+      createPopupWindow();
+    }
+    return;
+  }
+  if (popupWindow.isMinimized()) {
+    popupWindow.restore();
+  }
+  popupWindow.setBounds(getPopupPosition(), false);
+  popupWindow.show();
+  popupWindow.focus();
 });
 
 app.on("activate", () => {
