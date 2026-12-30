@@ -1,7 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { formatResetTime, nextRefreshDelayMs } = require("../src/reset-time");
+const { formatResetTime, formatRelativeReset, nextRefreshDelayMs } = require("../src/reset-time");
 
 test("JST date crossing and ISO offsets convert to local time (#110/#113)", () => {
   // 2026-12-30T15:30Z = 2026-12-31 00:30 JST
@@ -56,4 +56,21 @@ test("manual clock change does not shift the absolute reset display (#119)", () 
   // 時計を進めてリセットを過ぎた状態でも再取得間隔は通常どおり（ループしない）
   const after = Date.parse("2026-12-31T01:00:00+09:00");
   assert.equal(nextRefreshDelayMs(30 * 60 * 1000, [iso], after), 30 * 60 * 1000);
+});
+
+test("日本語は午前/午後、英語はAM/PM付きで表示する (#117/#118)", () => {
+  assert.equal(formatResetTime("2026-12-31T00:30:00+09:00", { timeZone: "Asia/Tokyo", language: "ja" }), "12/31 午前12:30");
+  assert.equal(formatResetTime("2026-12-31T13:05:00+09:00", { timeZone: "Asia/Tokyo", language: "ja" }), "12/31 午後1:05");
+  assert.equal(formatResetTime("2026-12-31T00:30:00+09:00", { timeZone: "Asia/Tokyo", language: "en" }), "12/31 12:30 AM");
+  assert.equal(formatResetTime("2026-12-31T13:05:00+09:00", { timeZone: "Asia/Tokyo", language: "en" }), "12/31 1:05 PM");
+  assert.equal(formatResetTime("2026-12-31T12:00:00+09:00", { timeZone: "Asia/Tokyo", language: "ja" }), "12/31 午後12:00");
+});
+
+test("相対表記は未来のみ日/時間/分で返す (#118)", () => {
+  const now = Date.parse("2026-12-31T00:00:00Z");
+  assert.equal(formatRelativeReset("2026-12-31T00:45:00Z", now, "en"), "in 45m");
+  assert.equal(formatRelativeReset("2026-12-31T02:30:00Z", now, "en"), "in 2h 30m");
+  assert.equal(formatRelativeReset("2027-01-02T03:00:00Z", now, "ja"), "あと2日3時間");
+  assert.equal(formatRelativeReset("2026-12-30T23:00:00Z", now, "en"), null);
+  assert.equal(formatRelativeReset("bad", now, "en"), null);
 });
