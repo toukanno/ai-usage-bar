@@ -46,6 +46,7 @@ const DEFAULT_SETTINGS = createDefaultSettings(DEFAULT_LANGUAGE);
 const HIDDEN_SCRAPE_DELAY_MS = 3500;
 const PROVIDER_REFRESH_RETRIES = 3;
 const REFRESH_RETRY_DELAY_MS = 1500;
+const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 if (customUserDataDir) {
   app.setPath("userData", customUserDataDir);
@@ -1214,9 +1215,19 @@ app.whenReady().then(() => {
     autoUpdater.on("error", (err) => {
       log("error", "Auto-update error:", err.message);
     });
-    autoUpdater.checkForUpdatesAndNotify().catch((error) => {
-      log("warn", "Auto-update check failed", { error: error.message });
-    });
+    const runUpdateCheck = () => {
+      autoUpdater.checkForUpdatesAndNotify().catch((error) => {
+        // GitHub側の一時障害でもアプリは現行版のまま動き続け、
+        // 次回の定期確認か手動確認で再試行できる (#205)。
+        log("warn", "Auto-update check failed", { error: error.message });
+      });
+    };
+    runUpdateCheck();
+    // 起動時だけだと長時間起動中に更新を取りこぼすため定期確認する。
+    const updateCheckTimer = setInterval(runUpdateCheck, UPDATE_CHECK_INTERVAL_MS);
+    if (typeof updateCheckTimer.unref === "function") {
+      updateCheckTimer.unref();
+    }
   }
 
   applyLaunchAtLoginSetting();
