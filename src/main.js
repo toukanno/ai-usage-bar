@@ -25,6 +25,12 @@ const {
   resolveProviderUrl,
 } = require("./parsers");
 const { setLanguage, getLanguage, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } = require("./i18n");
+const {
+  createDefaultSettings,
+  sanitizeRefreshInterval,
+  normalizeSettings: normalizeSettingsWith,
+  loadSettingsFromFile,
+} = require("./settings");
 const { autoUpdater } = require("electron-updater");
 
 const rendererUrl = process.env.ELECTRON_RENDERER_URL;
@@ -32,12 +38,7 @@ const isDev = !app.isPackaged;
 const customUserDataDir = process.env.USAGE_MONITOR_USER_DATA_DIR;
 const LOG_LEVEL = (process.env.USAGE_MONITOR_LOG_LEVEL || "info").toLowerCase();
 const LOG_LEVEL_ORDER = { debug: 10, info: 20, warn: 30, error: 40 };
-const DEFAULT_SETTINGS = {
-  trayMode: "weekly",
-  refreshIntervalMinutes: 5,
-  launchAtLogin: true,
-  language: DEFAULT_LANGUAGE,
-};
+const DEFAULT_SETTINGS = createDefaultSettings(DEFAULT_LANGUAGE);
 const HIDDEN_SCRAPE_DELAY_MS = 3500;
 const PROVIDER_REFRESH_RETRIES = 3;
 const REFRESH_RETRY_DELAY_MS = 1500;
@@ -103,33 +104,14 @@ function getSettingsPath() {
   return path.join(app.getPath("userData"), "settings.json");
 }
 
-function sanitizeRefreshInterval(value) {
-  const parsed = typeof value === "number" || (typeof value === "string" && value.trim())
-    ? Number(value)
-    : NaN;
-  if (!Number.isFinite(parsed)) {
-    return DEFAULT_SETTINGS.refreshIntervalMinutes;
-  }
-  return Math.min(60, Math.max(1, Math.round(parsed)));
-}
+const SETTINGS_OPTIONS = { supportedLanguages: SUPPORTED_LANGUAGES, defaultLanguage: DEFAULT_LANGUAGE };
 
 function normalizeSettings(raw) {
-  const settings = raw && typeof raw === "object" ? raw : {};
-  return {
-    trayMode: settings.trayMode === "session" ? "session" : DEFAULT_SETTINGS.trayMode,
-    refreshIntervalMinutes: sanitizeRefreshInterval(settings.refreshIntervalMinutes),
-    launchAtLogin:
-      typeof settings.launchAtLogin === "boolean" ? settings.launchAtLogin : DEFAULT_SETTINGS.launchAtLogin,
-    language: SUPPORTED_LANGUAGES.includes(settings.language) ? settings.language : DEFAULT_SETTINGS.language,
-  };
+  return normalizeSettingsWith(raw, SETTINGS_OPTIONS);
 }
 
 function loadSettings() {
-  try {
-    return normalizeSettings(JSON.parse(fs.readFileSync(getSettingsPath(), "utf8")));
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
+  return loadSettingsFromFile(getSettingsPath(), SETTINGS_OPTIONS);
 }
 
 function saveSettings(settings) {
