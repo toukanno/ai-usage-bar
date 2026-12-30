@@ -1,9 +1,9 @@
 {
   "refresh": "Refresh",
-  "refreshing": "Refreshing…",
+  "refreshing": "Refreshing\u2026",
   "quit": "Quit",
   "lastUpdated": "Last updated: {{time}}",
-  "loading": "Loading…",
+  "loading": "Loading\u2026",
   "menubar": "Menubar",
   "weekly": "Weekly",
   "session": "Session",
