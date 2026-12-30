@@ -37,6 +37,7 @@ const {
 const { serializeMeta } = require("./redact");
 const { appendLogLine, ensureLogFile } = require("./logfile");
 const { resolveProviderItems, nextLastSuccessAt } = require("./provider-state");
+const { classifyHttpStatus } = require("./http-status");
 const { autoUpdater } = require("electron-updater");
 
 const rendererUrl = process.env.ELECTRON_RENDERER_URL;
@@ -464,6 +465,21 @@ function formatResetTime(isoString) {
   }
 }
 
+function resultForHttpStatus(provider, httpStatus) {
+  const classified = classifyHttpStatus(httpStatus);
+  if (!classified) {
+    return null;
+  }
+  return {
+    status: classified.status,
+    items: [],
+    message: t(classified.messageKey, { provider: provider.label }),
+    messageKey: classified.messageKey,
+    messageParams: { provider: provider.label },
+    retryable: classified.retryable,
+  };
+}
+
 async function collectClaudeUsageViaApi(provider) {
   const ses = session.fromPartition(provider.partition);
   const origin = new URL(provider.url).origin;
@@ -476,12 +492,7 @@ async function collectClaudeUsageViaApi(provider) {
         providerId: provider.id,
       });
 
-      if (orgsResponse.status === 401 || orgsResponse.status === 403) {
-        return { status: "needs-auth", items: [], message: t("message.needsLogin", { provider: provider.label }),
-          messageKey: "message.needsLogin",
-          messageParams: { provider: provider.label } };
-      }
-      return null;
+      return resultForHttpStatus(provider, orgsResponse.status);
     }
 
     const orgs = await orgsResponse.json();
@@ -496,11 +507,7 @@ async function collectClaudeUsageViaApi(provider) {
         status: usageResponse.status,
         providerId: provider.id,
       });
-      return usageResponse.status === 401 || usageResponse.status === 403
-        ? { status: "needs-auth", items: [], message: t("message.needsLogin", { provider: provider.label }),
-          messageKey: "message.needsLogin",
-          messageParams: { provider: provider.label } }
-        : null;
+      return resultForHttpStatus(provider, usageResponse.status);
     }
 
     const usage = await usageResponse.json();
@@ -965,6 +972,9 @@ function shouldRetryResult(result) {
   if (!result) {
     return true;
   }
+  if (result.retryable === false) {
+    return false;
+  }
   return result.status === "needs-auth" || result.status === "error";
 }
 
@@ -1028,11 +1038,13 @@ async function refreshProvider(providerId, isManual = false) {
         status: importedCount > 0 ? "error" : "needs-auth",
         chromeConnected: importedCount > 0,
         items: resolveProviderItems(state.providers[providerId].items, result),
-        message:
-          importedCount > 0
+        message: result?.messageKey
+          ? t(result.messageKey, { provider: provider.label })
+          : importedCount > 0
             ? t("message.refreshFailedAttempts", { provider: provider.label, attempts })
             : t("message.loginInChromeThenRefresh", { provider: provider.label }),
-        messageKey: importedCount > 0 ? "message.refreshFailedAttempts" : "message.loginInChromeThenRefresh",
+        messageKey: result?.messageKey
+          || (importedCount > 0 ? "message.refreshFailedAttempts" : "message.loginInChromeThenRefresh"),
         messageParams: { provider: provider.label, attempts },
         lastUpdatedAt: new Date().toISOString(),
         lastCookieImportAt,
@@ -1047,12 +1059,17 @@ async function refreshProvider(providerId, isManual = false) {
         state.providers[providerId].lastSuccessAt, result, new Date().toISOString()),
       chromeConnected: importedCount > 0,
       message:
-        result.status === "needs-auth"
+        result.status === "needs-auth" && result.messageKey === "message.needsLogin"
           ? t("message.chromeAuthFailed", { provider: provider.label })
           : result.message,
-      messageKey: result.status === "needs-auth" ? "message.chromeAuthFailed" : result.messageKey || null,
+      messageKey:
+        result.status === "needs-auth" && result.messageKey === "message.needsLogin"
+          ? "message.chromeAuthFailed"
+          : result.messageKey || null,
       messageParams:
-        result.status === "needs-auth" ? { provider: provider.label } : result.messageParams || {},
+        result.status === "needs-auth" && result.messageKey === "message.needsLogin"
+          ? { provider: provider.label }
+          : result.messageParams || {},
       lastUpdatedAt: new Date().toISOString(),
       lastCookieImportAt,
     });
