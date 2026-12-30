@@ -301,3 +301,27 @@ test("Japanese and English dashboards parse the same frames (#94/#95)", () => {
   const codexEn = parseCodexUsage("5-hour limit\n90% remaining\nWeekly limit\n60% remaining");
   assert.deepEqual(codexJa.map((i) => [i.id, i.remainingPercent]), codexEn.map((i) => [i.id, i.remainingPercent]));
 });
+
+const { looksLikeUnsupportedPlan } = require("../src/parsers");
+
+test("unsupported-plan text is distinguished from parse failure (#98)", () => {
+  assert.equal(looksLikeUnsupportedPlan("この機能は現在のプランには含まれていません"), true);
+  assert.equal(looksLikeUnsupportedPlan("Codex is not included in your plan. Upgrade your plan."), true);
+  assert.equal(looksLikeUnsupportedPlan("週あたりの使用制限 60% 残り"), false);
+  assert.throws(() => parseCodexUsage("現在のプランには含まれていません"), /not found/);
+});
+
+test("first display with only one or both providers logged in (#70/#71/#72)", () => {
+  const claudeOnly = { providers: {
+    claude: { status: "ok", items: [{ id: "weekly-all-models", remainingPercent: 80 }] },
+    codex: { status: "needs-auth", items: [] },
+  } };
+  assert.equal(formatTrayTitle(claudeOnly), "C:80% / O:--");
+  const codexOnly = { providers: {
+    claude: { status: "needs-auth", items: [] },
+    codex: { status: "ok", items: [{ id: "weekly-limit", remainingPercent: 55 }] },
+  } };
+  assert.equal(formatTrayTitle(codexOnly), "C:-- / O:55%");
+  const both = { providers: { ...claudeOnly.providers, codex: codexOnly.providers.codex } };
+  assert.equal(formatTrayTitle(both), "C:80% / O:55%");
+});
