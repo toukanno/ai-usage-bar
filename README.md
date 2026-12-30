@@ -49,7 +49,7 @@ spctl --assess --type execute --verbose=4 "$app"
 - **Auto-refresh** — configurable refresh interval (default: 5 minutes)
 - **Login at startup** — enables launch-at-login on macOS automatically
 - **Structured logs** — log output written to `~/Library/Logs/AI Usage Bar/ai-usage-bar.log`
-- **Storage and network access** — Settings, session data and logs are stored on your Mac. The app uses imported session cookies to request usage data from Claude and ChatGPT. By default, it contacts `claude.ai` and `chatgpt.com`. Packaged builds also check GitHub Releases for updates.
+- **Storage and network access** — Settings, session data and logs are stored on your Mac. The app uses imported session cookies to request usage data from Claude and ChatGPT. By default, it contacts `claude.ai` and `chatgpt.com`. Packaged builds also check GitHub Releases for updates. The `USAGE_MONITOR_CLAUDE_URL` / `USAGE_MONITOR_CODEX_URL` environment variables can override the usage page URL, but only within `https://*.claude.ai` / `https://*.chatgpt.com` / `https://*.openai.com`; anything else is ignored.
 
 ## Tech Stack
 
