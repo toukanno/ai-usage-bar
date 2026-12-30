@@ -8,6 +8,7 @@ const trayModeToggle = document.getElementById("tray-mode-toggle");
 const refreshIntervalSelect = document.getElementById("refresh-interval");
 const languageSelect = document.getElementById("language-select");
 const settingsError = document.getElementById("settings-error");
+const liveAnnouncer = document.getElementById("live-announcer");
 
 // --- i18n ---
 import en from "../i18n/en.json";
@@ -203,7 +204,20 @@ function renderProvider(providerId, provider) {
   return fragment;
 }
 
+// 状態変化だけを読み上げへ通知する（再描画ごとの重複通知を防ぐ #197/#198）。
+let lastAnnouncedStatus = "";
+function announceStatus(state) {
+  const summary = Object.entries(state.providers)
+    .map(([id, provider]) => `${id === "claude" ? "Claude" : "Codex"}: ${formatStatus(provider.status)}`)
+    .join(", ");
+  if (summary && summary !== lastAnnouncedStatus) {
+    lastAnnouncedStatus = summary;
+    if (liveAnnouncer) liveAnnouncer.textContent = summary;
+  }
+}
+
 function render(state) {
+  announceStatus(state);
   if (state.settings?.language && state.settings.language !== currentLang) {
     currentLang = state.settings.language;
     languageSelect.value = currentLang;
@@ -273,6 +287,7 @@ async function saveSetting(update, restore) {
   settingsError.textContent = "";
   try {
     await update();
+    if (liveAnnouncer) liveAnnouncer.textContent = t("a11y.settingsSaved");
   } catch {
     restore?.();
     settingsError.textContent = t("settingsError");

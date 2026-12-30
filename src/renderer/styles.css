@@ -432,3 +432,29 @@ body {
 .usage-percent--bad {
   color: var(--bad);
 }
+
+/* アクセシビリティ (#193-#199): 読み上げ専用領域とフォーカス視認性。 */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.toggle-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .provider-card,
+  .skeleton-line,
+  .skeleton-bar,
+  .progress-fill,
+  .ghost-button {
+    animation: none;
+    transition: none;
+  }
+}
