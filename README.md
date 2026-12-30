@@ -117,6 +117,7 @@ Available values: `debug`, `info`, `warn`, `error`.
 | Data doesn't appear | Click **Refresh** in the popup. If still blank, click **Login** to re-authenticate in Chrome |
 | `Chrome cookie import failed` | Confirm Chrome is installed, logged in, and Keychain access for `Chrome Safe Storage` is allowed |
 | `Login required` keeps appearing | Open the provider in Chrome, complete the login, then click Refresh |
+| Menu bar item not visible (notch / many icons) | The item shows `C:xx% / O:xx%` with a `Claude / Codex usage` tooltip; hold Cmd and drag menu bar icons to reorder, or quit other menu bar apps. The app intentionally has no Dock icon in production. |
 | App icon shows in Dock | Rebuild the app — `LSUIElement=true` hides the Dock icon in production builds |
 | `pnpm: command not found` (dev) | Use `npx pnpm ...` or install pnpm globally |
 
