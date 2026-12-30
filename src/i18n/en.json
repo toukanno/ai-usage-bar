@@ -41,5 +41,7 @@
   "interval.30": "30 min",
   "interval.60": "60 min",
   "interval.custom": "{{minutes}} min",
-  "settingsError": "Settings could not be saved."
+  "settingsError": "Settings could not be saved.",
+  "menu.refreshNow": "Refresh now",
+  "menu.openLogFile": "Open log file"
 }

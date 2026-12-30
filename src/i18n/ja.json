@@ -41,5 +41,7 @@
   "interval.30": "30\u5206",
   "interval.60": "60分",
   "interval.custom": "{{minutes}}分",
-  "settingsError": "設定を保存できませんでした。"
+  "settingsError": "設定を保存できませんでした。",
+  "menu.refreshNow": "今すぐ更新",
+  "menu.openLogFile": "ログファイルを開く"
 }
