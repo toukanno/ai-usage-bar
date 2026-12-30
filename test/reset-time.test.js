@@ -1,0 +1,50 @@
+"use strict";
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { formatResetTime, nextRefreshDelayMs } = require("../src/reset-time");
+
+test("JST date crossing and ISO offsets convert to local time (#110/#113)", () => {
+  // 2026-12-30T15:30Z = 2026-12-31 00:30 JST
+  assert.equal(formatResetTime("2026-12-30T15:30:00Z", { timeZone: "Asia/Tokyo" }), "12/31 0:30");
+  // 同じ絶対時刻を別オフセットで書いても同じ表示
+  assert.equal(formatResetTime("2026-12-31T00:30:00+09:00", { timeZone: "Asia/Tokyo" }), "12/31 0:30");
+  assert.equal(formatResetTime("2026-12-30T10:30:00-05:00", { timeZone: "Asia/Tokyo" }), "12/31 0:30");
+});
+
+test("overseas time zones show local time (#111)", () => {
+  assert.equal(formatResetTime("2026-12-30T15:30:00Z", { timeZone: "America/Los_Angeles" }), "12/30 7:30");
+  assert.equal(formatResetTime("2026-12-30T15:30:00Z", { timeZone: "Europe/London" }), "12/30 15:30");
+});
+
+test("DST transition day converts correctly (#112)", () => {
+  // 2026-03-08 米国夏時間開始: 07:00Z = 03:00 EDT (02:00台は存在しない)
+  assert.equal(formatResetTime("2026-03-08T06:30:00Z", { timeZone: "America/New_York" }), "3/8 1:30");
+  assert.equal(formatResetTime("2026-03-08T07:30:00Z", { timeZone: "America/New_York" }), "3/8 3:30");
+  // 終了日 2026-11-01: 06:30Z = 01:30 EST
+  assert.equal(formatResetTime("2026-11-01T06:30:00Z", { timeZone: "America/New_York" }), "11/1 1:30");
+});
+
+test("invalid or missing reset times are null, per-service times stay separate (#116)", () => {
+  assert.equal(formatResetTime(null), null);
+  assert.equal(formatResetTime("not-a-date"), null);
+  const claude = formatResetTime("2026-12-31T00:00:00Z", { timeZone: "Asia/Tokyo" });
+  const codex = formatResetTime("2026-12-31T12:00:00Z", { timeZone: "Asia/Tokyo" });
+  assert.equal(claude, "12/31 9:00");
+  assert.equal(codex, "12/31 21:00");
+});
+
+test("refresh is expedited to just after the next reset (#114)", () => {
+  const now = Date.parse("2026-12-30T00:00:00Z");
+  const interval = 30 * 60 * 1000;
+  // 10分後にリセット -> 10分+5秒後
+  assert.equal(nextRefreshDelayMs(interval, ["2026-12-30T00:10:00Z"], now), 10 * 60 * 1000 + 5000);
+  // 間隔より先のリセット・過去のリセット・不正値は間隔どおり
+  assert.equal(nextRefreshDelayMs(interval, ["2026-12-30T02:00:00Z"], now), interval);
+  assert.equal(nextRefreshDelayMs(interval, ["2026-12-29T23:00:00Z"], now), interval);
+  assert.equal(nextRefreshDelayMs(interval, [null, "junk"], now), interval);
+  // 複数枠では最も早い未来リセット
+  assert.equal(
+    nextRefreshDelayMs(interval, ["2026-12-30T00:20:00Z", "2026-12-30T00:05:00Z"], now),
+    5 * 60 * 1000 + 5000,
+  );
+});

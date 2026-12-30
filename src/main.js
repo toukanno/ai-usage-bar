@@ -41,6 +41,7 @@ const { appendLogLine, ensureLogFile } = require("./logfile");
 const { resolveProviderItems, nextLastSuccessAt } = require("./provider-state");
 const { classifyHttpStatus } = require("./http-status");
 const { buildClaudeUsageItems } = require("./claude-usage");
+const { formatResetTime: formatResetTimeWith, nextRefreshDelayMs } = require("./reset-time");
 const { withTimeout, isTimeoutError } = require("./fetch-timeout");
 const { computePopupBounds } = require("./popup-position");
 const { autoUpdater } = require("electron-updater");
@@ -456,23 +457,7 @@ async function importChromeCookies(provider, options = {}) {
 }
 
 function formatResetTime(isoString) {
-  if (!isoString) {
-    return null;
-  }
-
-  try {
-    const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) {
-      return null;
-    }
-    const month = date.getMonth() + 1;
-    const day = date.getDate();
-    const hours = date.getHours();
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-    return t("label.resets", { time: `${month}/${day} ${hours}:${minutes}` });
-  } catch {
-    return null;
-  }
+  return formatResetTimeWith(isoString, { translate: t });
 }
 
 function resultForHttpStatus(provider, httpStatus) {
@@ -1132,7 +1117,9 @@ function scheduleRefresh() {
     clearTimeout(refreshTimeoutId);
   }
 
-  refreshTimer = getRefreshIntervalMs();
+  const resetAts = Object.values(state.providers).flatMap((provider) =>
+    (provider.items || []).map((item) => item.resetAt));
+  refreshTimer = nextRefreshDelayMs(getRefreshIntervalMs(), resetAts, Date.now());
   refreshTimeoutId = setTimeout(() => {
     refreshAll(false);
   }, refreshTimer);
