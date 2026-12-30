@@ -32,6 +32,7 @@ const {
   loadSettingsFromFile,
 } = require("./settings");
 const { serializeMeta } = require("./redact");
+const { appendLogLine, ensureLogFile } = require("./logfile");
 const { autoUpdater } = require("electron-updater");
 
 const rendererUrl = process.env.ELECTRON_RENDERER_URL;
@@ -78,7 +79,8 @@ function log(level, message, meta) {
 
   const line = `[${new Date().toISOString()}] [${level.toUpperCase()}] ${message}${serializeMeta(meta)}\n`;
   try {
-    fs.appendFileSync(getLogFilePath(), line);
+    // 保持量は本体1MB+退避1世代まで (#213)。ダッシュボード本文は記録しない (#211)。
+    appendLogLine(getLogFilePath(), line);
   } catch {}
 
   const consoleMethod = level === "debug" ? "log" : level;
@@ -713,6 +715,20 @@ function buildContextMenu() {
     {
       label: "Refresh now",
       click: () => refreshAll(true),
+    },
+    {
+      // 診断ログ導線 (#215): 実際の保存先 (getLogFilePath) を開く。
+      label: "Open log file",
+      click: async () => {
+        try {
+          const error = await shell.openPath(ensureLogFile(getLogFilePath()));
+          if (error) {
+            log("warn", "Could not open log file", { error });
+          }
+        } catch (error) {
+          log("warn", "Could not open log file", { error: error.message });
+        }
+      },
     },
     {
       label: "Quit",
