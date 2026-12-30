@@ -283,6 +283,12 @@ function selectRefreshInterval(minutes) {
   savedRefreshInterval = value;
 }
 
+// 保存中にdisabled化したselectはフォーカスを失うため、再有効化後に戻す (#169)
+function restoreFocusAfterSave(select) {
+  select.disabled = false;
+  if (document.activeElement === document.body) select.focus();
+}
+
 async function saveSetting(update, restore) {
   settingsError.textContent = "";
   try {
@@ -311,7 +317,7 @@ refreshIntervalSelect.addEventListener("change", async () => {
       refreshIntervalSelect.value = savedRefreshInterval;
     });
   } finally {
-    refreshIntervalSelect.disabled = false;
+    restoreFocusAfterSave(refreshIntervalSelect);
   }
 });
 
@@ -324,7 +330,7 @@ languageSelect.addEventListener("change", async () => {
     }, () => { languageSelect.value = currentLang; });
     render(await window.usageMonitor.getState());
   } finally {
-    languageSelect.disabled = false;
+    restoreFocusAfterSave(languageSelect);
   }
 });
 

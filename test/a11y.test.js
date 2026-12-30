@@ -45,3 +45,19 @@ test("文字拡大でも数値が欠けない折り返し指定がある (#199)"
   assert.match(css, /\.usage-percent \{[^}]*white-space: nowrap/s);
   assert.match(css, /prefers-reduced-motion/);
 });
+
+test("設定select保存後にフォーカスが戻る (#169)", () => {
+  const renderer = read("src/renderer/renderer.js");
+  assert.match(renderer, /function restoreFocusAfterSave\(select\)/);
+  assert.match(renderer, /restoreFocusAfterSave\(refreshIntervalSelect\)/);
+  assert.match(renderer, /restoreFocusAfterSave\(languageSelect\)/);
+  assert.doesNotMatch(renderer, /(refreshIntervalSelect|languageSelect)\.disabled = false/);
+});
+
+test("本番はDock非表示・開発は表示、トレイにツールチップがある (#77/#78)", () => {
+  const main = read("src/main.js");
+  assert.match(main, /!isDev && app\.dock[^\n]*\n\s*app\.dock\.hide\(\)/);
+  assert.match(main, /isDev && app\.dock[^\n]*\n\s*app\.dock\.show\(\)/);
+  assert.match(main, /tray\.setToolTip\(`Claude \/ Codex usage/);
+  assert.match(read("README.md"), /Menu bar item not visible/);
+});
