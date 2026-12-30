@@ -24,7 +24,7 @@ const {
   parseCodexUsage,
   resolveProviderUrl,
 } = require("./parsers");
-const { setLanguage, getLanguage, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } = require("./i18n");
+const { setLanguage, getLanguage, t, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } = require("./i18n");
 const {
   createDefaultSettings,
   sanitizeRefreshInterval,
@@ -662,6 +662,7 @@ function createPopupWindow() {
       preload: path.join(__dirname, "../preload/index.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
 
@@ -713,12 +714,12 @@ function togglePopupWindow() {
 function buildContextMenu() {
   return Menu.buildFromTemplate([
     {
-      label: "Refresh now",
+      label: t("menu.refreshNow"),
       click: () => refreshAll(true),
     },
     {
       // 診断ログ導線 (#215): 実際の保存先 (getLogFilePath) を開く。
-      label: "Open log file",
+      label: t("menu.openLogFile"),
       click: async () => {
         try {
           const error = await shell.openPath(ensureLogFile(getLogFilePath()));
@@ -731,7 +732,7 @@ function buildContextMenu() {
       },
     },
     {
-      label: "Quit",
+      label: t("quit"),
       click: () => app.quit(),
     },
   ]);
@@ -791,6 +792,10 @@ async function collectUsage(provider) {
       show: false,
       webPreferences: {
         partition: provider.partition,
+        // Webコンテンツと設定操作の分離 (#219): 外部ページにNode/preloadを渡さない。
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
       },
     });
 
