@@ -26,3 +26,17 @@ test("manual update check is reachable from the tray menu (#201)", () => {
   assert.ok(main.includes("if (isCheckingForUpdates)"));
   assert.ok(main.includes('t("update.devUnavailable")'));
 });
+
+test("update check retries periodically and shows target version (#202/#205)", () => {
+  const main = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
+  // 起動時＋6時間ごとの定期確認で、一時障害後も再試行される。
+  assert.ok(main.includes("const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;"));
+  assert.ok(main.includes("setInterval(runUpdateCheck, UPDATE_CHECK_INTERVAL_MS)"));
+  assert.ok(main.includes("runUpdateCheck();"));
+  // 失敗しても例外で落ちず、現行版のまま継続する。
+  assert.ok(main.includes('log("warn", "Auto-update check failed"'));
+  assert.ok(main.includes('autoUpdater.on("error"'));
+  // 検出時は対象バージョンがログと手動確認ダイアログの両方で分かる。
+  assert.ok(main.includes('log("info", "Update available:", info.version)'));
+  assert.ok(main.includes('t("update.available", { version })'));
+});
