@@ -55,5 +55,8 @@
   "update.available": "A new version ({{version}}) is available and will be downloaded.",
   "update.upToDate": "You are up to date ({{version}}).",
   "update.checkFailed": "Could not check for updates. {{message}}",
-  "update.devUnavailable": "Update checks are not available in development builds."
+  "update.devUnavailable": "Update checks are not available in development builds.",
+  "message.accessDenied": "{{provider}} denied access (403). Check the account or plan permissions, then refresh.",
+  "message.rateLimited": "{{provider}} is rate limited (429). Wait a while, then refresh.",
+  "message.serverError": "{{provider}} returned a server error. Try again later."
 }
