@@ -48,7 +48,7 @@
   "message.refreshingManual": "Refreshing...",
   "message.refreshingAuto": "Auto refreshing...",
   "message.refreshFailedAttempts": "{{provider}} refresh failed after {{attempts}} attempts. See log for details.",
-  "message.loginInChromeThenRefresh": "Log in to {{provider}} in Chrome, then refresh",
+  "message.loginInChromeThenRefresh": "Log in to {{provider}} in a regular Google Chrome profile (guest profiles and other Chromium browsers are not supported), then refresh",
   "message.chromeAuthFailed": "Chrome session could not authenticate {{provider}}. Please log in again.",
   "message.refreshFailed": "{{provider}} refresh failed",
   "menu.checkForUpdates": "Check for updates...",
