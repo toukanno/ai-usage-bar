@@ -464,7 +464,9 @@ async function collectClaudeUsageViaApi(provider) {
       });
 
       if (orgsResponse.status === 401 || orgsResponse.status === 403) {
-        return { status: "needs-auth", items: [], message: `${provider.label} needs login` };
+        return { status: "needs-auth", items: [], message: t("message.needsLogin", { provider: provider.label }),
+          messageKey: "message.needsLogin",
+          messageParams: { provider: provider.label } };
       }
       return null;
     }
@@ -482,7 +484,9 @@ async function collectClaudeUsageViaApi(provider) {
         providerId: provider.id,
       });
       return usageResponse.status === 401 || usageResponse.status === 403
-        ? { status: "needs-auth", items: [], message: `${provider.label} needs login` }
+        ? { status: "needs-auth", items: [], message: t("message.needsLogin", { provider: provider.label }),
+          messageKey: "message.needsLogin",
+          messageParams: { provider: provider.label } }
         : null;
     }
 
@@ -497,7 +501,10 @@ async function collectClaudeUsageViaApi(provider) {
         usedPercent: usage.five_hour.utilization,
         remainingPercent: Math.max(0, 100 - usage.five_hour.utilization),
         resetText: formatResetTime(usage.five_hour.resets_at),
+        resetAt: usage.five_hour.resets_at || null,
         detail: t("label.percentUsed", { value: usage.five_hour.utilization }),
+        detailKey: "label.percentUsed",
+        detailParams: { value: usage.five_hour.utilization },
       });
     }
 
@@ -509,7 +516,10 @@ async function collectClaudeUsageViaApi(provider) {
         usedPercent: usage.seven_day.utilization,
         remainingPercent: Math.max(0, 100 - usage.seven_day.utilization),
         resetText: formatResetTime(usage.seven_day.resets_at),
+        resetAt: usage.seven_day.resets_at || null,
         detail: t("label.percentUsed", { value: usage.seven_day.utilization }),
+        detailKey: "label.percentUsed",
+        detailParams: { value: usage.seven_day.utilization },
       });
     }
 
@@ -521,12 +531,15 @@ async function collectClaudeUsageViaApi(provider) {
         usedPercent: usage.seven_day_sonnet.utilization,
         remainingPercent: Math.max(0, 100 - usage.seven_day_sonnet.utilization),
         resetText: formatResetTime(usage.seven_day_sonnet.resets_at),
+        resetAt: usage.seven_day_sonnet.resets_at || null,
         detail: t("label.percentUsed", { value: usage.seven_day_sonnet.utilization }),
+        detailKey: "label.percentUsed",
+        detailParams: { value: usage.seven_day_sonnet.utilization },
       });
     }
 
     return items.length
-      ? { status: "ok", items, message: `${provider.label} updated` }
+      ? { status: "ok", items, message: t("message.updated", { provider: provider.label }), messageKey: "message.updated", messageParams: { provider: provider.label } }
       : null;
   } catch (error) {
     log("warn", "Claude usage collection failed", {
@@ -573,7 +586,9 @@ const state = {
       status: "idle",
       chromeConnected: false,
       items: [],
-      message: "Not loaded yet",
+      message: t("message.notLoadedYet"),
+      messageKey: "message.notLoadedYet",
+      messageParams: {},
       lastUpdatedAt: null,
       lastCookieImportAt: null,
     },
@@ -581,7 +596,9 @@ const state = {
       status: "idle",
       chromeConnected: false,
       items: [],
-      message: "Not loaded yet",
+      message: t("message.notLoadedYet"),
+      messageKey: "message.notLoadedYet",
+      messageParams: {},
       lastUpdatedAt: null,
       lastCookieImportAt: null,
     },
@@ -817,7 +834,9 @@ async function collectUsage(provider) {
         return {
           status: "needs-auth",
           items: [],
-          message: `${provider.label} needs login`,
+          message: t("message.needsLogin", { provider: provider.label }),
+          messageKey: "message.needsLogin",
+          messageParams: { provider: provider.label },
           pageUrl: redirectedUrl,
         };
       }
@@ -835,7 +854,9 @@ async function collectUsage(provider) {
       return {
         status: "needs-auth",
         items: [],
-        message: `${provider.label} needs login`,
+        message: t("message.needsLogin", { provider: provider.label }),
+          messageKey: "message.needsLogin",
+          messageParams: { provider: provider.label },
         pageUrl: snapshot.url,
       };
     }
@@ -844,7 +865,9 @@ async function collectUsage(provider) {
       return {
         status: "needs-auth",
         items: [],
-        message: `${provider.label} redirected to ${snapshot.url}`,
+        message: t("message.redirected", { provider: provider.label, url: snapshot.url }),
+        messageKey: "message.redirected",
+        messageParams: { provider: provider.label, url: snapshot.url },
         pageUrl: snapshot.url,
       };
     }
@@ -854,7 +877,9 @@ async function collectUsage(provider) {
       return {
         status: "ok",
         items,
-        message: `${provider.label} updated`,
+        message: t("message.updated", { provider: provider.label }),
+        messageKey: "message.updated",
+        messageParams: { provider: provider.label },
         pageUrl: snapshot.url,
       };
     } catch (parseError) {
@@ -862,6 +887,8 @@ async function collectUsage(provider) {
         status: "error",
         items: [],
         message: `${parseError.message} (url: ${snapshot.url})`,
+        messageKey: null,
+        messageParams: {},
         pageUrl: snapshot.url,
       };
     }
@@ -925,7 +952,9 @@ async function refreshProvider(providerId, isManual = false) {
   setProviderState(providerId, {
     status: "loading",
     items: state.providers[providerId].items,
-    message: isManual ? "Refreshing..." : "Auto refreshing...",
+    message: t(isManual ? "message.refreshingManual" : "message.refreshingAuto"),
+    messageKey: isManual ? "message.refreshingManual" : "message.refreshingAuto",
+    messageParams: {},
   });
 
   try {
@@ -940,8 +969,10 @@ async function refreshProvider(providerId, isManual = false) {
         items: [],
         message:
           importedCount > 0
-            ? `${provider.label} refresh failed after ${attempts} attempts. See log for details.`
-            : `Log in to ${provider.label} in Chrome, then refresh`,
+            ? t("message.refreshFailedAttempts", { provider: provider.label, attempts })
+            : t("message.loginInChromeThenRefresh", { provider: provider.label }),
+        messageKey: importedCount > 0 ? "message.refreshFailedAttempts" : "message.loginInChromeThenRefresh",
+        messageParams: { provider: provider.label, attempts },
         lastUpdatedAt: new Date().toISOString(),
         lastCookieImportAt,
       });
@@ -953,8 +984,11 @@ async function refreshProvider(providerId, isManual = false) {
       chromeConnected: importedCount > 0,
       message:
         result.status === "needs-auth"
-          ? `Chrome session could not authenticate ${provider.label}. Please log in again.`
+          ? t("message.chromeAuthFailed", { provider: provider.label })
           : result.message,
+      messageKey: result.status === "needs-auth" ? "message.chromeAuthFailed" : result.messageKey || null,
+      messageParams:
+        result.status === "needs-auth" ? { provider: provider.label } : result.messageParams || {},
       lastUpdatedAt: new Date().toISOString(),
       lastCookieImportAt,
     });
@@ -967,7 +1001,9 @@ async function refreshProvider(providerId, isManual = false) {
     setProviderState(providerId, {
       status: "error",
       items: [],
-      message: error.message || `${provider.label} refresh failed`,
+      message: error.message || t("message.refreshFailed", { provider: provider.label }),
+      messageKey: error.message ? null : "message.refreshFailed",
+      messageParams: { provider: provider.label },
       lastUpdatedAt: new Date().toISOString(),
     });
   }
