@@ -13,7 +13,7 @@
         <button id="refresh-button" class="ghost-button" data-i18n="refresh"></button>
       </header>
 
-      <section class="loading-skeleton" id="loading-skeleton">
+      <section class="loading-skeleton" id="loading-skeleton" aria-hidden="true">
         <div class="skeleton-card">
           <div class="skeleton-line skeleton-title"></div>
           <div class="skeleton-line skeleton-short"></div>
@@ -92,7 +92,7 @@
           <p class="usage-label"></p>
           <p class="usage-percent"></p>
         </div>
-        <div class="progress-track">
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
           <div class="progress-fill"></div>
         </div>
         <p class="usage-reset"></p>
