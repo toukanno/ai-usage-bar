@@ -43,5 +43,7 @@
   "interval.custom": "{{minutes}}分",
   "settingsError": "設定を保存できませんでした。",
   "menu.refreshNow": "今すぐ更新",
-  "menu.openLogFile": "ログファイルを開く"
+  "menu.openLogFile": "ログファイルを開く",
+  "label.resets": "リセット: {{time}}",
+  "label.percentUsed": "{{value}}% 使用済み"
 }

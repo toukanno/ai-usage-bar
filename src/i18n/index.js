@@ -38,7 +38,9 @@ const en = {
   "interval.custom": "{{minutes}} min",
   "settingsError": "Settings could not be saved.",
   "menu.refreshNow": "Refresh now",
-  "menu.openLogFile": "Open log file"
+  "menu.openLogFile": "Open log file",
+  "label.resets": "Resets: {{time}}",
+  "label.percentUsed": "{{value}}% used"
 };
 
 const ja = {
@@ -81,7 +83,9 @@ const ja = {
   "interval.custom": "{{minutes}}\u5206",
   "settingsError": "\u8a2d\u5b9a\u3092\u4fdd\u5b58\u3067\u304d\u307e\u305b\u3093\u3067\u3057\u305f\u3002",
   "menu.refreshNow": "\u4eca\u3059\u3050\u66f4\u65b0",
-  "menu.openLogFile": "\u30ed\u30b0\u30d5\u30a1\u30a4\u30eb\u3092\u958b\u304f"
+  "menu.openLogFile": "\u30ed\u30b0\u30d5\u30a1\u30a4\u30eb\u3092\u958b\u304f",
+  "label.resets": "\u30ea\u30bb\u30c3\u30c8: {{time}}",
+  "label.percentUsed": "{{value}}% \u4f7f\u7528\u6e08\u307f"
 };
 
 const locales = { en, ja };
