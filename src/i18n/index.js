@@ -33,7 +33,10 @@ const en = {
   "interval.5": "5 min",
   "interval.10": "10 min",
   "interval.15": "15 min",
-  "interval.30": "30 min"
+  "interval.30": "30 min",
+  "interval.60": "60 min",
+  "interval.custom": "{{minutes}} min",
+  "settingsError": "Settings could not be saved."
 };
 
 const ja = {
@@ -71,7 +74,10 @@ const ja = {
   "interval.5": "5\u5206",
   "interval.10": "10\u5206",
   "interval.15": "15\u5206",
-  "interval.30": "30\u5206"
+  "interval.30": "30\u5206",
+  "interval.60": "60\u5206",
+  "interval.custom": "{{minutes}}\u5206",
+  "settingsError": "\u8a2d\u5b9a\u3092\u4fdd\u5b58\u3067\u304d\u307e\u305b\u3093\u3067\u3057\u305f\u3002"
 };
 
 const locales = { en, ja };
@@ -101,4 +107,4 @@ function t(key, params) {
   return text;
 }
 
-module.exports = { setLanguage, getLanguage, t, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE };
+module.exports = { setLanguage, getLanguage, t, locales, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE };
