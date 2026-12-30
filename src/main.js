@@ -46,6 +46,7 @@ const { formatResetTime: formatResetTimeWith, nextRefreshDelayMs } = require("./
 const { selectCookieProfile } = require("./chrome-profile");
 const { classifyChromeEnv } = require("./chrome-env");
 const { shouldRetryResult, retryDelayMs } = require("./retry-policy");
+const { shouldRefreshOnPopupOpen } = require("./refresh-guard");
 const { withTimeout, isTimeoutError } = require("./fetch-timeout");
 const { computePopupBounds } = require("./popup-position");
 const { autoUpdater } = require("electron-updater");
@@ -625,6 +626,7 @@ const state = {
 let tray = null;
 let popupWindow = null;
 let refreshTimer = null;
+let isQuitting = false;
 let refreshTimeoutId = null;
 
 function createTrayIcon() {
@@ -747,7 +749,10 @@ function togglePopupWindow() {
   popupWindow.setBounds(getPopupPosition(), false);
   popupWindow.show();
   popupWindow.focus();
-  refreshAll(false);
+  // 繰り返し開閉しても直近成功時は再取得しない (#142)。
+  if (shouldRefreshOnPopupOpen(state, Date.now())) {
+    refreshAll(false);
+  }
 }
 
 let isCheckingForUpdates = false;
@@ -1151,6 +1156,9 @@ async function refreshAll(isManual = false) {
 }
 
 function scheduleRefresh() {
+  if (isQuitting) {
+    return;
+  }
   if (refreshTimeoutId) {
     clearTimeout(refreshTimeoutId);
   }
@@ -1333,6 +1341,8 @@ app.on("activate", () => {
 });
 
 app.on("before-quit", () => {
+  // 取得途中の終了でも次回起動に影響する予約・送信を残さない (#149)。
+  isQuitting = true;
   if (refreshTimeoutId) {
     clearTimeout(refreshTimeoutId);
   }
