@@ -34,6 +34,7 @@ const {
 } = require("./settings");
 const { serializeMeta } = require("./redact");
 const { appendLogLine, ensureLogFile } = require("./logfile");
+const { resolveProviderItems, nextLastSuccessAt } = require("./provider-state");
 const { autoUpdater } = require("electron-updater");
 
 const rendererUrl = process.env.ELECTRON_RENDERER_URL;
@@ -608,6 +609,7 @@ const state = {
       messageKey: "message.notLoadedYet",
       messageParams: {},
       lastUpdatedAt: null,
+      lastSuccessAt: null,
       lastCookieImportAt: null,
     },
     codex: {
@@ -618,6 +620,7 @@ const state = {
       messageKey: "message.notLoadedYet",
       messageParams: {},
       lastUpdatedAt: null,
+      lastSuccessAt: null,
       lastCookieImportAt: null,
     },
   },
@@ -1030,7 +1033,7 @@ async function refreshProvider(providerId, isManual = false) {
       setProviderState(providerId, {
         status: importedCount > 0 ? "error" : "needs-auth",
         chromeConnected: importedCount > 0,
-        items: [],
+        items: resolveProviderItems(state.providers[providerId].items, result),
         message:
           importedCount > 0
             ? t("message.refreshFailedAttempts", { provider: provider.label, attempts })
@@ -1045,6 +1048,9 @@ async function refreshProvider(providerId, isManual = false) {
 
     setProviderState(providerId, {
       ...result,
+      items: resolveProviderItems(state.providers[providerId].items, result),
+      lastSuccessAt: nextLastSuccessAt(
+        state.providers[providerId].lastSuccessAt, result, new Date().toISOString()),
       chromeConnected: importedCount > 0,
       message:
         result.status === "needs-auth"
@@ -1064,7 +1070,7 @@ async function refreshProvider(providerId, isManual = false) {
     });
     setProviderState(providerId, {
       status: "error",
-      items: [],
+      items: resolveProviderItems(state.providers[providerId].items, null),
       message: error.message || t("message.refreshFailed", { provider: provider.label }),
       messageKey: error.message ? null : "message.refreshFailed",
       messageParams: { provider: provider.label },

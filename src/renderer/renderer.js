@@ -120,8 +120,13 @@ function renderProvider(providerId, provider) {
   fragment.querySelector(".provider-name").textContent =
     providerId === "claude" ? "Claude" : "Codex";
   fragment.querySelector(".provider-status").textContent = formatStatus(provider.status);
-  fragment.querySelector(".provider-message").textContent =
+  const providerMessage =
     (provider.messageKey ? t(provider.messageKey, provider.messageParams) : provider.message) || "";
+  // 古い成功値を表示している場合は最終成功時刻を添える (#147)。
+  const showingStaleItems = provider.status !== "ok" && provider.items.length > 0 && provider.lastSuccessAt;
+  fragment.querySelector(".provider-message").textContent = showingStaleItems
+    ? `${providerMessage} (${t("lastUpdated", { time: formatTimestamp(provider.lastSuccessAt) })})`
+    : providerMessage;
 
   const itemList = fragment.querySelector(".item-list");
   if (provider.items.length) {
