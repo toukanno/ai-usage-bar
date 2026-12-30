@@ -71,6 +71,13 @@ function getPercentToneClass(percent) {
   return "usage-percent--bad";
 }
 
+// 長い小数は小数1桁まで（整数なら小数部なし）に丸めて表示する (#156)。
+function formatPercentValue(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
 function formatResetText(item) {
   if (!item.resetAt) return item.resetText || "";
   const date = new Date(item.resetAt);
@@ -84,16 +91,19 @@ function renderUsageItem(item) {
   const labelText = item.labelKey ? t(item.labelKey) : item.label;
   fragment.querySelector(".usage-label").textContent = labelText;
   const percentNode = fragment.querySelector(".usage-percent");
-  const percentText = typeof item.remainingPercent === "number"
-    ? t("percentLeft", { value: item.remainingPercent })
+  const percentText = formatPercentValue(item.remainingPercent) !== null
+    ? t("percentLeft", { value: formatPercentValue(item.remainingPercent) })
     : t("percentNA");
   percentNode.textContent = percentText;
   const percentToneClass = getPercentToneClass(item.remainingPercent);
   if (percentToneClass) {
     percentNode.classList.add(percentToneClass);
   }
+  const detailParams = item.detailParams && typeof item.detailParams.value === "number"
+    ? { ...item.detailParams, value: formatPercentValue(item.detailParams.value) }
+    : item.detailParams;
   fragment.querySelector(".usage-reset").textContent =
-    formatResetText(item) || (item.detailKey ? t(item.detailKey, item.detailParams) : item.detail) || "";
+    formatResetText(item) || (item.detailKey ? t(item.detailKey, detailParams) : item.detail) || "";
   const fill = fragment.querySelector(".progress-fill");
   const clampedPercent = typeof item.remainingPercent === "number"
     ? Math.min(100, Math.max(0, item.remainingPercent))

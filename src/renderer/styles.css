@@ -107,6 +107,7 @@ body {
 
 .providers {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -150,7 +151,22 @@ body {
 }
 
 .provider-message {
-  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.provider-card,
+.usage-item {
+  min-width: 0;
+}
+
+/* 長いモデル名でもカードからはみ出さず、%表示を押し出さない (#167)。 */
+.usage-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.usage-reset {
+  overflow-wrap: anywhere;
 }
 
 .provider-actions {
