@@ -49,9 +49,10 @@ test("reset and used-percent labels are translated (#185)", () => {
   assert.deepEqual(locales.en, enJson);
   assert.deepEqual(locales.ja, jaJson);
   const main = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
+  const claudeUsage = fs.readFileSync(path.join(__dirname, "..", "src", "claude-usage.js"), "utf8");
   // API経路の項目もパーサ経路と同じ labelKey を持つ。
   for (const key of ["label.currentSession", "label.allModels", "label.sonnetOnly"]) {
-    assert.ok(main.includes(`labelKey: "${key}"`), key);
+    assert.ok(claudeUsage.includes(`labelKey: "${key}"`), key);
   }
   assert.ok(!main.includes("Resets: ${"), "no hardcoded reset label");
 });
@@ -71,7 +72,7 @@ test("provider messages follow the selected language (#182/#183/#188)", () => {
   assert.ok(!main.includes("needs login`"), "no hardcoded needs-login message");
   assert.ok(!main.includes('"Refreshing..."'), "no hardcoded refreshing message");
   assert.ok(main.includes('messageKey: "message.needsLogin"'));
-  assert.ok(main.includes("resetAt: usage.five_hour.resets_at"));
+  assert.ok(fs.readFileSync(path.join(__dirname, "..", "src", "claude-usage.js"), "utf8").includes("resetAt: data.resets_at"));
   const renderer = fs.readFileSync(
     path.join(__dirname, "..", "src", "renderer", "renderer.js"), "utf8");
   // 言語切替・ポップアップ再表示時に、生成済み文言ではなくキーから描画する。
