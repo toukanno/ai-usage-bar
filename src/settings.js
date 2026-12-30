@@ -1,4 +1,5 @@
 const fs = require("fs");
+const path = require("path");
 
 // 設定の既定値と正規化（Electron非依存の純粋ロジック）。
 // 不正な設定ファイル（非数値の更新間隔・壊れたJSON等）でも既定値へ復旧する。
@@ -44,7 +45,28 @@ function loadSettingsFromFile(settingsPath, options = {}) {
   }
 }
 
+// 設定保存は一時ファイルへ書いてから rename する原子的な置換 (#176)。
+// 保存途中で終了しても既存ファイルは壊れず、残った一時ファイルは
+// 読み込み対象にならない。書き込み権限を失った場合は例外を投げ、
+// 呼び出し側 (renderer の settingsError 表示) で通知する (#175)。
+function saveSettingsToFile(settingsPath, settings) {
+  const pendingPath = `${settingsPath}.${process.pid}.tmp`;
+  fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+  try {
+    fs.writeFileSync(pendingPath, JSON.stringify(settings, null, 2), { mode: 0o600 });
+    fs.renameSync(pendingPath, settingsPath);
+  } catch (error) {
+    try {
+      fs.rmSync(pendingPath, { force: true });
+    } catch {
+      // 後始末失敗より元の保存エラーを優先する。
+    }
+    throw error;
+  }
+}
+
 module.exports = {
+  saveSettingsToFile,
   createDefaultSettings,
   sanitizeRefreshInterval,
   normalizeSettings,
