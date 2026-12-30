@@ -38,6 +38,7 @@ const { serializeMeta } = require("./redact");
 const { appendLogLine, ensureLogFile } = require("./logfile");
 const { resolveProviderItems, nextLastSuccessAt } = require("./provider-state");
 const { classifyHttpStatus } = require("./http-status");
+const { withTimeout, isTimeoutError } = require("./fetch-timeout");
 const { autoUpdater } = require("electron-updater");
 
 const rendererUrl = process.env.ELECTRON_RENDERER_URL;
@@ -50,6 +51,8 @@ const HIDDEN_SCRAPE_DELAY_MS = 3500;
 const PROVIDER_REFRESH_RETRIES = 3;
 const REFRESH_RETRY_DELAY_MS = 1500;
 const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const API_FETCH_TIMEOUT_MS = 15000;
+const PAGE_LOAD_TIMEOUT_MS = 20000;
 
 if (customUserDataDir) {
   app.setPath("userData", customUserDataDir);
@@ -480,12 +483,23 @@ function resultForHttpStatus(provider, httpStatus) {
   };
 }
 
+function resultForTimeout(provider) {
+  return {
+    status: "error",
+    items: [],
+    message: t("message.networkTimeout", { provider: provider.label }),
+    messageKey: "message.networkTimeout",
+    messageParams: { provider: provider.label },
+    retryable: true,
+  };
+}
+
 async function collectClaudeUsageViaApi(provider) {
   const ses = session.fromPartition(provider.partition);
   const origin = new URL(provider.url).origin;
 
   try {
-    const orgsResponse = await ses.fetch(`${origin}/api/organizations`);
+    const orgsResponse = await withTimeout(ses.fetch(`${origin}/api/organizations`), API_FETCH_TIMEOUT_MS);
     if (!orgsResponse.ok) {
       log("warn", "Claude organization request failed", {
         status: orgsResponse.status,
@@ -495,13 +509,13 @@ async function collectClaudeUsageViaApi(provider) {
       return resultForHttpStatus(provider, orgsResponse.status);
     }
 
-    const orgs = await orgsResponse.json();
+    const orgs = await withTimeout(orgsResponse.json(), API_FETCH_TIMEOUT_MS);
     if (!Array.isArray(orgs) || orgs.length === 0) {
       return null;
     }
 
     const orgId = orgs[0].uuid;
-    const usageResponse = await ses.fetch(`${origin}/api/organizations/${orgId}/usage`);
+    const usageResponse = await withTimeout(ses.fetch(`${origin}/api/organizations/${orgId}/usage`), API_FETCH_TIMEOUT_MS);
     if (!usageResponse.ok) {
       log("warn", "Claude usage request failed", {
         status: usageResponse.status,
@@ -510,7 +524,7 @@ async function collectClaudeUsageViaApi(provider) {
       return resultForHttpStatus(provider, usageResponse.status);
     }
 
-    const usage = await usageResponse.json();
+    const usage = await withTimeout(usageResponse.json(), API_FETCH_TIMEOUT_MS);
     const items = [];
 
     if (usage.five_hour && typeof usage.five_hour.utilization === "number") {
@@ -566,7 +580,7 @@ async function collectClaudeUsageViaApi(provider) {
       providerId: provider.id,
       error: error.message,
     });
-    return null;
+    return isTimeoutError(error) ? resultForTimeout(provider) : null;
   }
 }
 
@@ -842,13 +856,20 @@ async function waitForPageSnapshot(hiddenWindow, provider) {
   let lastSnapshot = null;
 
   while (Date.now() - startedAt < HIDDEN_SCRAPE_DELAY_MS) {
-    lastSnapshot = await hiddenWindow.webContents.executeJavaScript(`
-      ({
-        url: window.location.href,
-        title: document.title,
-        text: document.body ? document.body.innerText : ""
-      })
-    `);
+    try {
+      lastSnapshot = await withTimeout(
+        hiddenWindow.webContents.executeJavaScript(`
+          ({
+            url: window.location.href,
+            title: document.title,
+            text: document.body ? document.body.innerText : ""
+          })
+        `),
+        2000,
+      );
+    } catch {
+      break;
+    }
 
     if (lastSnapshot?.text?.trim()) {
       try {
@@ -888,11 +909,17 @@ async function collectUsage(provider) {
     });
 
     try {
-      await hiddenWindow.loadURL(provider.url, {
-        userAgent:
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36",
-      });
+      await withTimeout(
+        hiddenWindow.loadURL(provider.url, {
+          userAgent:
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36",
+        }),
+        PAGE_LOAD_TIMEOUT_MS,
+      );
     } catch (error) {
+      if (isTimeoutError(error)) {
+        return resultForTimeout(provider);
+      }
       const redirectedUrl = hiddenWindow.webContents.getURL();
       if (
         /ERR_ABORTED/i.test(error.message || "") ||
@@ -1100,8 +1127,8 @@ async function refreshAll(isManual = false) {
   broadcastState();
 
   try {
-    await refreshProvider("claude", isManual);
-    await refreshProvider("codex", isManual);
+    // 片側の遅延・タイムアウトが他方の表示を待たせないよう並行に取得する (#145)。
+    await Promise.all([refreshProvider("claude", isManual), refreshProvider("codex", isManual)]);
   } finally {
     state.isRefreshing = false;
     state.lastUpdatedAt = new Date().toISOString();

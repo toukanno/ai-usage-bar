@@ -58,5 +58,6 @@
   "update.devUnavailable": "Update checks are not available in development builds.",
   "message.accessDenied": "{{provider}} denied access (403). Check the account or plan permissions, then refresh.",
   "message.rateLimited": "{{provider}} is rate limited (429). Wait a while, then refresh.",
-  "message.serverError": "{{provider}} returned a server error. Try again later."
+  "message.serverError": "{{provider}} returned a server error. Try again later.",
+  "message.networkTimeout": "{{provider}} timed out. Check the network connection, then refresh."
 }
