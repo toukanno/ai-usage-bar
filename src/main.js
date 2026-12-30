@@ -44,6 +44,7 @@ const { classifyHttpStatus } = require("./http-status");
 const { buildClaudeUsageItems } = require("./claude-usage");
 const { formatResetTime: formatResetTimeWith, nextRefreshDelayMs } = require("./reset-time");
 const { selectCookieProfile } = require("./chrome-profile");
+const { classifyChromeEnv } = require("./chrome-env");
 const { withTimeout, isTimeoutError } = require("./fetch-timeout");
 const { computePopupBounds } = require("./popup-position");
 const { autoUpdater } = require("electron-updater");
@@ -219,8 +220,12 @@ function renderTrayImage(currentState) {
   return nativeImage.createFromDataURL(`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`);
 }
 
+function getChromeRoot() {
+  return path.join(os.homedir(), "Library", "Application Support", "Google", "Chrome");
+}
+
 function getChromeProfileDirs() {
-  const chromeRoot = path.join(os.homedir(), "Library", "Application Support", "Google", "Chrome");
+  const chromeRoot = getChromeRoot();
   if (!fs.existsSync(chromeRoot)) {
     return [];
   }
@@ -368,9 +373,16 @@ async function importChromeCookies(provider, options = {}) {
   const shouldClearTarget = options.clearTarget !== false;
 
   try {
-    const key = getChromeSafeStorageKey();
+    // Chrome未導入/プロファイル未作成はキーチェーン確認より前に案内する (#73/#74)。
+    const chromeRootExists = fs.existsSync(getChromeRoot());
     const profiles = getChromeProfileDirs();
+    const envMessageKey = classifyChromeEnv({ chromeRootExists, profileCount: profiles.length });
+    if (envMessageKey) {
+      return { importedCount: 0, profilePath: null, cookieDbPath: null, envMessageKey };
+    }
+    const key = getChromeSafeStorageKey();
     const matches = [];
+    let queryError = null;
 
     for (const profilePath of profiles) {
       for (const cookieDbPath of getChromeCookieDbPaths(profilePath)) {
@@ -391,6 +403,7 @@ async function importChromeCookies(provider, options = {}) {
             matches.push({ profilePath, cookieDbPath, cookies });
           }
         } catch (error) {
+          queryError = queryError || error;
           log("warn", "Failed to query Chrome cookies", {
             providerId: provider.id,
             profilePath,
@@ -407,7 +420,10 @@ async function importChromeCookies(provider, options = {}) {
         providerId: provider.id,
         domains: provider.chromeDomains,
       });
-      return { importedCount: 0, profilePath: null, cookieDbPath: null };
+      return {
+        importedCount: 0, profilePath: null, cookieDbPath: null,
+        envMessageKey: classifyChromeEnv({ chromeRootExists, profileCount: profiles.length, error: queryError }),
+      };
     }
 
     if (shouldClearTarget) {
@@ -451,7 +467,10 @@ async function importChromeCookies(provider, options = {}) {
       providerId: provider.id,
       error: error.message,
     });
-    return { importedCount: 0, profilePath: null, cookieDbPath: null, error: error.message };
+    return {
+      importedCount: 0, profilePath: null, cookieDbPath: null, error: error.message,
+      envMessageKey: classifyChromeEnv({ error }),
+    };
   } finally {
     await targetSession.flushStorageData();
   }
@@ -1044,6 +1063,7 @@ async function refreshProvider(providerId, isManual = false) {
   try {
     const { result, cookieResult, attempts } = await attemptProviderRefresh(providerId, provider);
     const importedCount = cookieResult ? cookieResult.importedCount : 0;
+    const envMessageKey = importedCount === 0 && cookieResult ? cookieResult.envMessageKey : null;
     const lastCookieImportAt = importedCount > 0 ? new Date().toISOString() : state.providers[providerId].lastCookieImportAt;
 
     if (!result || (result.status !== "ok" && result.status !== "needs-auth")) {
@@ -1051,12 +1071,14 @@ async function refreshProvider(providerId, isManual = false) {
         status: importedCount > 0 ? "error" : "needs-auth",
         chromeConnected: importedCount > 0,
         items: resolveProviderItems(state.providers[providerId].items, result),
-        message: result?.messageKey
+        message: envMessageKey
+          ? t(envMessageKey, { provider: provider.label })
+          : result?.messageKey
           ? t(result.messageKey, { provider: provider.label })
           : importedCount > 0
             ? t("message.refreshFailedAttempts", { provider: provider.label, attempts })
             : t("message.loginInChromeThenRefresh", { provider: provider.label }),
-        messageKey: result?.messageKey
+        messageKey: envMessageKey || result?.messageKey
           || (importedCount > 0 ? "message.refreshFailedAttempts" : "message.loginInChromeThenRefresh"),
         messageParams: { provider: provider.label, attempts },
         lastUpdatedAt: new Date().toISOString(),

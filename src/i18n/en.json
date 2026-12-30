@@ -61,5 +61,9 @@
   "message.serverError": "{{provider}} returned a server error. Try again later.",
   "message.networkTimeout": "{{provider}} timed out. Check the network connection, then refresh.",
   "message.challengeRequired": "{{provider}} requires additional verification (such as CAPTCHA). Complete it in Chrome, then refresh.",
-  "message.unsupportedPlan": "{{provider}} plan has no supported usage limits to show."
+  "message.unsupportedPlan": "{{provider}} plan has no supported usage limits to show.",
+  "message.chromeMissing": "Google Chrome is not installed or has never been launched. Install Chrome, log in to {{provider}}, then refresh.",
+  "message.chromeNoProfile": "No regular Chrome profile was found. Launch Chrome once to finish setup, log in to {{provider}}, then refresh.",
+  "message.pythonMissing": "python3 was not found, so Chrome cookies cannot be read. Install the Xcode Command Line Tools (xcode-select --install), then refresh.",
+  "message.chromeLocked": "Chrome cookie database is locked. Wait a moment or restart Chrome, then refresh."
 }
