@@ -31,6 +31,7 @@ const {
   sanitizeRefreshInterval,
   normalizeSettings: normalizeSettingsWith,
   loadSettingsFromFile,
+  saveSettingsToFile,
 } = require("./settings");
 const { serializeMeta } = require("./redact");
 const { appendLogLine, ensureLogFile } = require("./logfile");
@@ -124,18 +125,9 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-  const settingsPath = getSettingsPath();
-  const pendingPath = `${settingsPath}.${process.pid}.tmp`;
-  fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   try {
-    fs.writeFileSync(pendingPath, JSON.stringify(settings, null, 2), { mode: 0o600 });
-    fs.renameSync(pendingPath, settingsPath);
+    saveSettingsToFile(getSettingsPath(), settings);
   } catch (error) {
-    try {
-      fs.rmSync(pendingPath, { force: true });
-    } catch (cleanupError) {
-      log("warn", "Could not remove an incomplete settings file", { code: cleanupError.code });
-    }
     log("warn", "Could not save settings", { code: error.code });
     throw error;
   }

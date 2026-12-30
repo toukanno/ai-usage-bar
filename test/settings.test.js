@@ -8,6 +8,7 @@ const {
   sanitizeRefreshInterval,
   normalizeSettings,
   loadSettingsFromFile,
+  saveSettingsToFile,
 } = require("../src/settings");
 
 const options = { supportedLanguages: ["ja", "en"], defaultLanguage: "ja" };
@@ -71,4 +72,41 @@ test("valid settings are preserved, unknown values normalized", () => {
     ),
     { trayMode: "weekly", refreshIntervalMinutes: 10, launchAtLogin: true, language: "ja" },
   );
+});
+
+test("interrupted save keeps previous settings file intact (#176)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aub-settings-"));
+  try {
+    const file = path.join(dir, "settings.json");
+    saveSettingsToFile(file, { trayMode: "session", refreshIntervalMinutes: 10, launchAtLogin: false, language: "en" });
+    // 保存途中で終了した状態を再現: 一時ファイルだけ残り本体は旧内容。
+    fs.writeFileSync(`${file}.${process.pid}.tmp`, "{partial");
+    assert.equal(loadSettingsFromFile(file, options).trayMode, "session");
+    saveSettingsToFile(file, createDefaultSettings("ja"));
+    assert.deepEqual(loadSettingsFromFile(file, options), createDefaultSettings("ja"));
+    assert.equal(fs.existsSync(`${file}.${process.pid}.tmp`), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("unwritable settings path throws so UI can notify (#175)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aub-settings-"));
+  try {
+    const blocker = path.join(dir, "blocker");
+    fs.writeFileSync(blocker, "file, not a directory");
+    assert.throws(() => saveSettingsToFile(path.join(blocker, "settings.json"), createDefaultSettings("ja")));
+    const renderer = fs.readFileSync(path.join(__dirname, "..", "src", "renderer", "renderer.js"), "utf8");
+    assert.ok(renderer.includes('settingsError.textContent = t("settingsError")'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("legacy settings with missing/extra fields load compatibly (#177)", () => {
+  assert.deepEqual(normalizeSettings({ trayMode: "session" }, options),
+    { trayMode: "session", refreshIntervalMinutes: 5, launchAtLogin: true, language: "ja" });
+  assert.deepEqual(
+    normalizeSettings({ refreshIntervalMinutes: "15", removedLegacyKey: true, language: "en" }, options),
+    { trayMode: "weekly", refreshIntervalMinutes: 15, launchAtLogin: true, language: "en" });
 });
