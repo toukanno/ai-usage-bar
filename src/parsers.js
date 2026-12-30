@@ -50,12 +50,32 @@ function looksLikeReset(line) {
 }
 
 function looksLikeAuthPage(text, url) {
-  const authUrl = /(login|signin|sign-in|auth|oauth|accounts\.google|clerk\.|sso)/i.test(url || "");
+  // URLはパス区切り単位で判定する。"author" のような部分一致や
+  // クエリ文字列で通常ページを認証ページと誤判定しない (#121)。
+  let authUrl = false;
+  try {
+    const parsed = new URL(url || "");
+    authUrl =
+      /(^|\.)(accounts\.google|clerk\.)/i.test(parsed.hostname) ||
+      parsed.pathname
+        .split("/")
+        .some((segment) => /^(login|signin|sign-in|auth|oauth|sso)$/i.test(segment));
+  } catch {
+    authUrl = false;
+  }
+  // "page not found" は認証切れではなく404なので含めない。
   const authText =
-    /(log in|sign in|sign up|continue with google|continue with github|continue with email|welcome back|create.*account|メールアドレス|メールで続行|ログイン|サインイン|page not found|ページが見つかりません)/i.test(
+    /(log in|sign in|sign up|continue with google|continue with github|continue with email|welcome back|create.*account|メールアドレス|メールで続行|ログイン|サインイン)/i.test(
       text || "",
     );
   return authUrl || authText;
+}
+
+// 追加認証・CAPTCHA画面は通常のログイン案内と分けて伝える (#122)。
+function looksLikeChallengePage(text, url) {
+  return /(captcha|verify you are human|are you a robot|unusual activity|security check|人間であることを確認|ロボットではない|追加の確認|セキュリティチェック)/i.test(
+    `${text || ""} ${url || ""}`,
+  );
 }
 
 function isExpectedUsageLocation(currentUrl, expectedUrl) {
@@ -96,7 +116,7 @@ function parseClaudeUsage(text) {
     const percentLine = findNearby(lines, index, (line) => parsePercent(line) !== null, 5, isNextBlock);
     const usedPercent = percentLine ? parsePercent(percentLine) : null;
 
-    items.push({
+    const item = {
       id: labelConfig.id,
       label: labelConfig.label,
       labelKey: labelConfig.labelKey,
@@ -104,7 +124,15 @@ function parseClaudeUsage(text) {
       remainingPercent: usedPercent === null ? null : Math.max(0, 100 - usedPercent),
       resetText: resetLine,
       detail: percentLine || null,
-    });
+    };
+    // "Sonnet" を含む見出し等で同じ枠が重複しても1件にまとめ、
+    // %が取れた方を残す。全モデル枠とSonnet枠を混ぜない (#80)。
+    const existingIndex = items.findIndex((entry) => entry.id === item.id);
+    if (existingIndex === -1) {
+      items.push(item);
+    } else if (items[existingIndex].remainingPercent === null && item.remainingPercent !== null) {
+      items[existingIndex] = item;
+    }
   }
 
   if (!items.some((item) => item.remainingPercent !== null)) {
@@ -183,7 +211,7 @@ function parseCodexUsage(text) {
     const resetText = normalizeResetText(resetBeforeValue ?? resetAfterValue);
     seenTitles.add(label);
     items.push({
-      id: label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+      id: label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || `codex-item-${items.length + 1}`,
       label,
       remainingPercent,
       usedPercent: remainingPercent === null ? null : Math.max(0, 100 - remainingPercent),
@@ -293,6 +321,7 @@ module.exports = {
   getUsageTone,
   isExpectedUsageLocation,
   looksLikeAuthPage,
+  looksLikeChallengePage,
   parseClaudeUsage,
   parseCodexUsage,
   resolveProviderUrl,

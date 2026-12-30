@@ -59,5 +59,6 @@
   "message.accessDenied": "{{provider}} denied access (403). Check the account or plan permissions, then refresh.",
   "message.rateLimited": "{{provider}} is rate limited (429). Wait a while, then refresh.",
   "message.serverError": "{{provider}} returned a server error. Try again later.",
-  "message.networkTimeout": "{{provider}} timed out. Check the network connection, then refresh."
+  "message.networkTimeout": "{{provider}} timed out. Check the network connection, then refresh.",
+  "message.challengeRequired": "{{provider}} requires additional verification (such as CAPTCHA). Complete it in Chrome, then refresh."
 }
