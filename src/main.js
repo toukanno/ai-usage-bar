@@ -458,7 +458,7 @@ async function importChromeCookies(provider, options = {}) {
 }
 
 function formatResetTime(isoString) {
-  return formatResetTimeWith(isoString, { translate: t });
+  return formatResetTimeWith(isoString, { translate: t, language: getLanguage() });
 }
 
 function resultForHttpStatus(provider, httpStatus) {

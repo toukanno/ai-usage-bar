@@ -82,8 +82,27 @@ function formatResetText(item) {
   if (!item.resetAt) return item.resetText || "";
   const date = new Date(item.resetAt);
   if (Number.isNaN(date.getTime())) return item.resetText || "";
-  const time = `${date.getMonth() + 1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
-  return t("label.resets", { time });
+  // 日本語は午前/午後、英語はAM/PM付き12時間表記＋相対表記 (#117/#118)。
+  const parts = new Intl.DateTimeFormat(currentLang === "ja" ? "ja-JP" : "en-US", {
+    month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", hourCycle: "h12",
+  }).formatToParts(date);
+  const get = (type) => parts.find((part) => part.type === type)?.value;
+  const clock = `${Number(get("hour"))}:${get("minute")}`;
+  const period = get("dayPeriod") || "";
+  const time = currentLang === "ja"
+    ? `${get("month")}/${get("day")} ${period}${clock}`
+    : `${get("month")}/${get("day")} ${clock} ${period}`;
+  const diffMinutes = Math.ceil((date.getTime() - Date.now()) / 60000);
+  let relative = "";
+  if (diffMinutes > 0) {
+    const days = Math.floor(diffMinutes / 1440);
+    const hours = Math.floor((diffMinutes % 1440) / 60);
+    const minutes = diffMinutes % 60;
+    relative = currentLang === "ja"
+      ? `（あと${days ? `${days}日` : ""}${hours ? `${hours}時間` : ""}${!days && minutes ? `${minutes}分` : ""}）`
+      : ` (in ${days ? `${days}d ` : ""}${hours ? `${hours}h ` : ""}${!days && minutes ? `${minutes}m` : ""})`.replace(/\s+\)/, ")");
+  }
+  return t("label.resets", { time }) + relative;
 }
 
 function renderUsageItem(item) {

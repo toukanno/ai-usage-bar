@@ -11,16 +11,26 @@ function formatResetTime(isoString, options = {}) {
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const language = options.language === "ja" || options.language === "en"
+    ? options.language : null;
+  const parts = new Intl.DateTimeFormat(language === "ja" ? "ja-JP" : "en-US", {
     timeZone: options.timeZone,
     month: "numeric",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    hourCycle: "h23",
+    hourCycle: language ? "h12" : "h23",
   }).formatToParts(date);
   const get = (type) => parts.find((part) => part.type === type)?.value;
-  const time = `${get("month")}/${get("day")} ${Number(get("hour"))}:${get("minute")}`;
+  // 日本語は午前/午後、英語はAM/PMを付けて12時間表記の読み違いを防ぐ
+  // (#117/#118)。言語未指定は従来の24時間表記を維持する。
+  const period = get("dayPeriod");
+  const clock = `${Number(get("hour"))}:${get("minute")}`;
+  const time = language === "ja" && period
+    ? `${get("month")}/${get("day")} ${period}${clock}`
+    : language === "en" && period
+      ? `${get("month")}/${get("day")} ${clock} ${period}`
+      : `${get("month")}/${get("day")} ${clock}`;
   return options.translate ? options.translate("label.resets", { time }) : time;
 }
 
@@ -43,4 +53,24 @@ function nextRefreshDelayMs(intervalMs, resetAts, nowMs) {
   return Math.max(1000, delay);
 }
 
-module.exports = { formatResetTime, nextRefreshDelayMs };
+// 絶対時刻に添える相対表記 (#118)。過去・不正値は null。
+function formatRelativeReset(isoString, nowMs, language) {
+  const resetMs = isoString ? new Date(isoString).getTime() : NaN;
+  if (!Number.isFinite(resetMs) || !Number.isFinite(nowMs) || resetMs <= nowMs) {
+    return null;
+  }
+  const totalMinutes = Math.ceil((resetMs - nowMs) / 60000);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  if (language === "ja") {
+    if (days > 0) return `あと${days}日${hours ? `${hours}時間` : ""}`;
+    if (hours > 0) return `あと${hours}時間${minutes ? `${minutes}分` : ""}`;
+    return `あと${minutes}分`;
+  }
+  if (days > 0) return `in ${days}d${hours ? ` ${hours}h` : ""}`;
+  if (hours > 0) return `in ${hours}h${minutes ? ` ${minutes}m` : ""}`;
+  return `in ${minutes}m`;
+}
+
+module.exports = { formatResetTime, formatRelativeReset, nextRefreshDelayMs };
