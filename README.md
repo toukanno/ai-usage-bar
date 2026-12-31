@@ -4,7 +4,7 @@
 
 A macOS menubar app that tracks your [Claude](https://claude.ai) and [Codex](https://chatgpt.com/codex) usage in real time. See remaining quotas at a glance without leaving your editor.
 
-**Website:** [toukanno.github.io/ai-usage-bar](https://toukanno.github.io/ai-usage-bar/)
+**Website:** [usage.toukanno.com](https://usage.toukanno.com/)
 
 ## Download
 
